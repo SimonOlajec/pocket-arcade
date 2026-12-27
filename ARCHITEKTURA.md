@@ -11,7 +11,7 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 
 ## Štruktúra súborov
 - `index.html` – hlavné rozhranie (záložky: Katalóg online, Moje offline hry, Nahrať hru) + fullscreen `<iframe sandbox="allow-scripts">`
-- `css/style.css` – tmavý herný dizajn (dark mode), responzívne karty pre mobil
+- `css/style.css` – moderný dizajn (tmavý aj svetlý režim), na mobile spodná lišta a 2 stĺpce kariet
 - `js/config.js` – konfigurácia (Cloudflare API URL, max. veľkosť hry 1.9 MB)
 - `js/i18n.js` – slovník pre multijazyčnosť (`sk` predvolené, pripravené na ďalšie jazyky)
 - `js/db.js` – práca s IndexedDB (uloženie, načítanie a mazanie offline hier)
@@ -23,8 +23,10 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 ## Stav projektu (Aktualizuj po každom kroku!)
 - [x] Založený GitHub repozitár `pocket-arcade` a prepojený Claude Desktop (MCP Filesystem)
 - [x] Krok 1: Základná PWA aplikácia s lokálnym ukladaním (IndexedDB) a 2 ukážkovými hrami (kód napísaný a skontrolovaný čítaním)
-- [ ] Test Kroku 1 v prehliadači (cez localhost, aj offline)
+- [x] Test Kroku 1 v prehliadači (offline ukladanie funguje)
 - Poznámka: po každej zmene súborov zvýšiť verziu `CACHE` v `sw.js`
-- [ ] Krok 2: Nasadenie na GitHub Pages a test na mobile v režime v lietadle
+- [x] Krok 2: Nasadenie na GitHub Pages a test na mobile
+- [x] Krok 2.5: Nový dizajn, prepínač témy, mobilné rozloženie, tlačidlo „Inštalovať appku“ (`CACHE` v2, skontrolované čítaním)
+- [ ] Test Kroku 2.5 na mobile aj počítači
 - [ ] Krok 3: Vytvorenie Cloudflare D1 databázy a Workeru na automatické nahrávanie hier
 - [ ] Krok 4: Pridanie prvých hier (OpenFront klon, 2D Brawl Stars cez WebRTC)

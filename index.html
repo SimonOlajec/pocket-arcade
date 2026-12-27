@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#150f2e">
+  <meta name="theme-color" content="#0f172a">
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem('pocket-arcade-theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+  </script>
   <title data-i18n="app.title">Pocket Arcade</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
@@ -14,15 +17,21 @@
   <header class="top">
     <h1 data-i18n="app.title">Pocket Arcade</h1>
     <div class="top-actions">
-      <button id="btn-update" class="btn small" data-i18n="app.update">Aktualizovať</button>
-      <button id="btn-lang-sk" class="btn small active" data-i18n="lang.sk">SK</button>
+      <button id="btn-theme" type="button" class="btn icon" data-i18n-aria="app.theme"></button>
+      <button id="btn-lang-sk" type="button" class="btn icon" data-i18n="lang.sk">SK</button>
+      <button id="btn-update" type="button" class="btn icon" data-i18n-aria="app.update">🔄</button>
     </div>
   </header>
 
+  <div id="install-banner" class="install" hidden>
+    <span data-i18n="install.hint">Maj hry rovno na ploche.</span>
+    <button id="btn-install" type="button" class="btn primary" data-i18n="install.button">Inštalovať appku</button>
+  </div>
+
   <nav class="tabs">
-    <button class="btn tab active" data-tab="catalog" data-i18n="tab.catalog">Katalóg online</button>
-    <button class="btn tab" data-tab="offline" data-i18n="tab.offline">Moje offline hry</button>
-    <button class="btn tab" data-tab="upload" data-i18n="tab.upload">Nahrať hru</button>
+    <button class="btn tab active" data-tab="catalog" data-i18n="tab.catalog">Katalóg</button>
+    <button class="btn tab" data-tab="offline" data-i18n="tab.offline">Offline hry</button>
+    <button class="btn tab" data-tab="upload" data-i18n="tab.upload">Nahrať</button>
   </nav>
 
   <main>

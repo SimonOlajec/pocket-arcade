@@ -3,16 +3,19 @@ const I18N = {
   sk: {
     'app.title': 'Pocket Arcade',
     'app.update': 'Aktualizovať',
+    'app.theme': 'Prepnúť svetlý/tmavý režim',
+    'install.button': 'Inštalovať appku',
+    'install.hint': 'Maj hry rovno na ploche.',
     'lang.sk': 'SK',
-    'tab.catalog': 'Katalóg online',
-    'tab.offline': 'Moje offline hry',
-    'tab.upload': 'Nahrať hru',
+    'tab.catalog': 'Katalóg',
+    'tab.offline': 'Offline hry',
+    'tab.upload': 'Nahrať',
     'cat.arcade': 'Arkáda',
     'cat.logic': 'Logická',
     'cat.other': 'Iná',
     'game.play': 'Hrať',
-    'game.download': 'Stiahnuť offline',
-    'game.downloaded': 'Stiahnuté',
+    'game.download': 'Uložiť offline',
+    'game.downloaded': 'Uložené',
     'game.delete': 'Zmazať',
     'game.close': 'Zavrieť hru',
     'game.confirmDelete': 'Naozaj zmazať túto hru?',
@@ -54,5 +57,10 @@ function applyI18n(root = document) {
   document.documentElement.lang = currentLang;
   root.querySelectorAll('[data-i18n]').forEach((el) => {
     el.textContent = t(el.dataset.i18n);
+  });
+  root.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+    const label = t(el.dataset.i18nAria);
+    el.setAttribute('aria-label', label);
+    el.title = label;
   });
 }

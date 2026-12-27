@@ -5,12 +5,12 @@
     return `<!DOCTYPE html><html lang="${currentLang}"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-html,body{margin:0;height:100%;overscroll-behavior:none;background:#150f2e;color:#f2f0ff;font-family:monospace}
+html,body{margin:0;height:100%;overscroll-behavior:none;background:#0f172a;color:#f1f5f9;font-family:system-ui,sans-serif}
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;touch-action:manipulation;user-select:none}
-h2{color:#ffd84a;margin:0}p{font-size:20px;margin:0;padding:0 12px}
-button,input{font:bold 20px monospace;border:0;border-radius:0;padding:14px 22px}
-button{background:#3ee6ff;color:#150f2e;box-shadow:inset -4px -4px 0 #1a8fa8,0 6px 0 #000}
-button:active{transform:translateY(4px);box-shadow:0 2px 0 #000}
+h2{color:#22d3ee;margin:0}p{font-size:20px;margin:0;padding:0 12px}
+button,input{font:600 20px system-ui,sans-serif;border:0;border-radius:12px;padding:14px 22px}
+button{background:#22d3ee;color:#0f172a}
+button:active{transform:scale(.97)}
 input{width:120px;text-align:center}
 </style></head><body><h2>${title}</h2>${body}<script>${script}<\/script></body></html>`;
   }
@@ -55,6 +55,42 @@ start();`);
     { id: 'demo-guess', titleKey: 'guess.title', catKey: 'cat.logic', build: guessGame }
   ];
 
+  const LOOKS = {
+    'demo-clicker': { icon: '👆', color: 'linear-gradient(135deg,#22d3ee,#3b82f6)' },
+    'demo-guess': { icon: '🎯', color: 'linear-gradient(135deg,#f472b6,#8b5cf6)' }
+  };
+  const DEFAULT_LOOK = { icon: '🎮', color: 'linear-gradient(135deg,#34d399,#0ea5e9)' };
+
+  const THEME_KEY = 'pocket-arcade-theme';
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    $('#btn-theme').textContent = theme === 'light' ? '🌙' : '☀️';
+    $('meta[name="theme-color"]').content = theme === 'light' ? '#f8fafc' : '#0f172a';
+  }
+
+  function toggleTheme() {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    applyTheme(next);
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  let installEvent = null;
+  function setInstallEvent(event) {
+    installEvent = event;
+    $('#install-banner').hidden = !event;
+  }
+
+  async function installApp() {
+    if (!installEvent) return;
+    const event = installEvent;
+    setInstallEvent(null); // udalosť sa dá použiť iba raz
+    await event.prompt();
+  }
+
   let statusTimer;
   function showStatus(key) {
     const el = $('#status');
@@ -76,11 +112,21 @@ start();`);
   function card(game, buttons) {
     const el = document.createElement('article');
     el.className = 'card';
+    const look = LOOKS[game.id] || DEFAULT_LOOK;
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.style.background = look.color;
+    avatar.textContent = look.icon;
+    avatar.setAttribute('aria-hidden', 'true');
     const title = document.createElement('h2');
     title.textContent = t(game.titleKey);
     const cat = document.createElement('p');
+    cat.className = 'cat';
     cat.textContent = t(game.catKey);
-    el.append(title, cat, ...buttons);
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+    actions.append(...buttons);
+    el.append(avatar, title, cat, actions);
     return el;
   }
 
@@ -186,6 +232,14 @@ start();`);
   }
 
   applyI18n();
+  applyTheme(document.documentElement.dataset.theme);
+  $('#btn-theme').addEventListener('click', toggleTheme);
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    setInstallEvent(e);
+  });
+  window.addEventListener('appinstalled', () => setInstallEvent(null));
+  $('#btn-install').addEventListener('click', installApp);
   document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   $('#btn-close').addEventListener('click', closeGame);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').hidden) closeGame(); });
