@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#18181f">
   <script>
     try { document.documentElement.dataset.theme = localStorage.getItem('pocket-arcade-theme') === 'light' ? 'light' : 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
   </script>
   <title data-i18n="app.title">Pocket Arcade</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" crossorigin="anonymous">
   <link rel="stylesheet" href="./css/style.css">
 </head>
@@ -19,14 +20,11 @@
     <div class="top-actions">
       <button id="btn-theme" type="button" class="btn icon" data-i18n-aria="app.theme"></button>
       <button id="btn-lang-sk" type="button" class="btn icon" data-i18n="lang.sk">SK</button>
-      <button id="btn-update" type="button" class="btn icon" data-i18n-aria="app.update">🔄</button>
+      <button id="btn-update" type="button" class="btn icon" data-i18n-aria="app.update">↻</button>
     </div>
   </header>
 
-  <div id="install-banner" class="install" hidden>
-    <span data-i18n="install.hint">Maj hry rovno na ploche.</span>
-    <button id="btn-install" type="button" class="btn primary" data-i18n="install.button">Inštalovať appku</button>
-  </div>
+  <p id="net-status" class="offline-strip" role="status" data-i18n="net.offline" hidden></p>
 
   <nav class="tabs">
     <button class="btn tab active" data-tab="catalog" data-i18n="tab.catalog">Katalóg</button>
@@ -36,7 +34,13 @@
 
   <main>
     <p id="status" class="status" role="status" hidden></p>
-    <section id="tab-catalog" class="panel"><div id="catalog-list" class="grid"></div></section>
+    <section id="tab-catalog" class="panel">
+      <div class="hero">
+        <h2 data-i18n="hero.title">Malá herňa. Veľké prestávky.</h2>
+        <p data-i18n="hero.text">Ulož si hru a hraj aj bez internetu.</p>
+      </div>
+      <div id="catalog-list" class="grid"></div>
+    </section>
     <section id="tab-offline" class="panel" hidden><div id="offline-list" class="grid"></div></section>
     <section id="tab-upload" class="panel" hidden>
       <form id="upload-form" class="card">
@@ -54,6 +58,11 @@
         <button class="btn primary" data-i18n="upload.submit">Nahrať hru</button>
       </form>
     </section>
+
+    <div id="install-banner" class="install" hidden>
+      <span data-i18n="install.hint">Maj hry rovno na ploche.</span>
+      <button id="btn-install" type="button" class="btn primary" data-i18n="install.button">Inštalovať appku</button>
+    </div>
   </main>
 
   <div id="modal" class="modal" role="dialog" aria-modal="true" hidden>

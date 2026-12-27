@@ -5,12 +5,13 @@
     return `<!DOCTYPE html><html lang="${currentLang}"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-html,body{margin:0;height:100%;overscroll-behavior:none;background:#0f172a;color:#f1f5f9;font-family:system-ui,sans-serif}
+html,body{margin:0;height:100%;overscroll-behavior:none;background:#101016;color:#f2f2f5;font-family:system-ui,sans-serif}
 body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;touch-action:manipulation;user-select:none}
-h2{color:#22d3ee;margin:0}p{font-size:20px;margin:0;padding:0 12px}
-button,input{font:600 20px system-ui,sans-serif;border:0;border-radius:12px;padding:14px 22px}
-button{background:#22d3ee;color:#0f172a}
-button:active{transform:scale(.97)}
+h2{color:#ff5a36;margin:0}p{font-size:20px;margin:0;padding:0 12px}
+button,input{font:700 20px system-ui,sans-serif;border:0;border-radius:2px;padding:14px 22px}
+button{background:#ff5a36;color:#101016;box-shadow:4px 4px 0 #56566a}
+button:active{transform:translate(4px,4px);box-shadow:none}
+button:disabled{opacity:.5}
 input{width:120px;text-align:center}
 </style></head><body><h2>${title}</h2>${body}<script>${script}<\/script></body></html>`;
   }
@@ -51,21 +52,22 @@ start();`);
   }
 
   const DEMOS = [
-    { id: 'demo-clicker', titleKey: 'clicker.title', catKey: 'cat.arcade', build: clickerGame },
-    { id: 'demo-guess', titleKey: 'guess.title', catKey: 'cat.logic', build: guessGame }
+    { id: 'demo-clicker', no: 1, titleKey: 'clicker.title', descKey: 'clicker.desc', catKey: 'cat.arcade', build: clickerGame },
+    { id: 'demo-guess', no: 2, titleKey: 'guess.title', descKey: 'guess.desc', catKey: 'cat.logic', build: guessGame }
   ];
 
-  const LOOKS = {
-    'demo-clicker': { icon: '👆', color: 'linear-gradient(135deg,#22d3ee,#3b82f6)' },
-    'demo-guess': { icon: '🎯', color: 'linear-gradient(135deg,#f472b6,#8b5cf6)' }
+  // Pixel-art náhľady: [oranžová časť, svetlá časť] v mriežke 32x18
+  const ART = {
+    'demo-clicker': ['M13 6h6v1h2v4H11V7h2z', 'M9 11h14v4H9zM15 1h2v3h-2zM10 3h2v2h-2zM20 3h2v2h-2z'],
+    'demo-guess': ['M12 3h8v2h2v5h-4v2h-4V8h4V5h-4v2h-4V5h2zM14 14h4v3h-4z', 'M5 8h2v2H5zM25 8h2v2h-2z']
   };
-  const DEFAULT_LOOK = { icon: '🎮', color: 'linear-gradient(135deg,#34d399,#0ea5e9)' };
+  const DEFAULT_ART = ['M9 5h14v2h2v8h-4v-3H11v3H7V7h2z', 'M11 8h4v2h-4zM19 8h2v2h-2z'];
 
   const THEME_KEY = 'pocket-arcade-theme';
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    $('#btn-theme').textContent = theme === 'light' ? '🌙' : '☀️';
-    $('meta[name="theme-color"]').content = theme === 'light' ? '#f8fafc' : '#0f172a';
+    $('#btn-theme').textContent = theme === 'light' ? '☾' : '☀';
+    $('meta[name="theme-color"]').content = theme === 'light' ? '#ececf1' : '#18181f';
   }
 
   function toggleTheme() {
@@ -95,6 +97,8 @@ start();`);
   function showStatus(key) {
     const el = $('#status');
     el.textContent = t(key);
+    // tyrkysová iba pre pozitívne stavy
+    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated'].includes(key));
     el.hidden = false;
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => { el.hidden = true; }, 4000);
@@ -109,24 +113,31 @@ start();`);
     return b;
   }
 
-  function card(game, buttons) {
-    const el = document.createElement('article');
-    el.className = 'card';
-    const look = LOOKS[game.id] || DEFAULT_LOOK;
-    const avatar = document.createElement('div');
-    avatar.className = 'avatar';
-    avatar.style.background = look.color;
-    avatar.textContent = look.icon;
-    avatar.setAttribute('aria-hidden', 'true');
-    const title = document.createElement('h2');
-    title.textContent = t(game.titleKey);
-    const cat = document.createElement('p');
-    cat.className = 'cat';
-    cat.textContent = t(game.catKey);
-    const actions = document.createElement('div');
-    actions.className = 'card-actions';
+  function textEl(tag, cls, text) {
+    const el = document.createElement(tag);
+    el.className = cls;
+    el.textContent = text;
+    return el;
+  }
+
+  function card(game, buttons, isSaved) {
+    const entry = DEMOS.find((d) => d.id === game.id);
+    const el = textEl('article', isSaved ? 'card saved' : 'card', '');
+    const [main, light] = ART[game.id] || DEFAULT_ART;
+    const thumb = textEl('div', 'thumb', '');
+    thumb.setAttribute('aria-hidden', 'true');
+    thumb.innerHTML = `<svg viewBox="0 0 32 18" shape-rendering="crispEdges"><path fill="#ff5a36" d="${main}"/><path fill="#f2f2f5" d="${light}"/></svg>`;
+    const number = entry ? String(entry.no).padStart(3, '0') : '---';
+    const meta = textEl('div', 'meta', '');
+    meta.append(
+      textEl('span', 'no', `${t('card.no')} ${number}`),
+      textEl('span', isSaved ? 'badge ok' : 'badge', t(isSaved ? 'badge.saved' : 'badge.available'))
+    );
+    const actions = textEl('div', 'card-actions', '');
     actions.append(...buttons);
-    el.append(avatar, title, cat, actions);
+    el.append(thumb, meta, textEl('h2', '', t(game.titleKey)));
+    if (entry) el.append(textEl('p', 'desc', t(entry.descKey)));
+    el.append(textEl('p', 'cat', t(game.catKey)), actions);
     return el;
   }
 
@@ -144,10 +155,11 @@ start();`);
     document.body.classList.remove('no-scroll');
   }
 
-  async function download(game) {
+  // Uloží alebo prepíše hru aktuálnou verziou z katalógu.
+  async function save(game, messageKey) {
     try {
       await DB.saveGame({ id: game.id, titleKey: game.titleKey, catKey: game.catKey, html: game.build() });
-      showStatus('msg.saved');
+      showStatus(messageKey);
       await render();
     } catch (err) {
       console.error(err);
@@ -179,15 +191,21 @@ start();`);
 
     $('#catalog-list').replaceChildren(...DEMOS.map((game) => {
       const have = ids.has(game.id);
-      const dl = button(have ? 'game.downloaded' : 'game.download', '', () => download(game));
+      const dl = button(have ? 'game.downloaded' : 'game.download', '', () => save(game, 'msg.saved'));
       dl.disabled = have;
-      return card(game, [button('game.play', 'primary', () => play(game, game.build())), dl]);
+      return card(game, [button('game.play', 'primary', () => play(game, game.build())), dl], have);
     }));
 
-    const offline = saved.map((game) => card(game, [
-      button('game.play', 'primary', () => play(game, game.html)),
-      button('game.delete', 'danger', () => remove(game))
-    ]));
+    const offline = saved.map((game) => {
+      const latest = DEMOS.find((d) => d.id === game.id);
+      const update = button('game.update', '', () => save(latest, 'msg.gameUpdated'));
+      update.disabled = !latest;
+      return card(game, [
+        button('game.play', 'primary', () => play(game, game.html)),
+        update,
+        button('game.delete', 'danger', () => remove(game))
+      ], true);
+    });
     if (!offline.length) {
       const empty = document.createElement('p');
       empty.textContent = t('offline.empty');
@@ -233,6 +251,10 @@ start();`);
 
   applyI18n();
   applyTheme(document.documentElement.dataset.theme);
+  const updateNetStatus = () => { $('#net-status').hidden = navigator.onLine; };
+  window.addEventListener('online', updateNetStatus);
+  window.addEventListener('offline', updateNetStatus);
+  updateNetStatus();
   $('#btn-theme').addEventListener('click', toggleTheme);
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();

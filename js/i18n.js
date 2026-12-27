@@ -2,7 +2,17 @@
 const I18N = {
   sk: {
     'app.title': 'Pocket Arcade',
-    'app.update': 'Aktualizovať',
+    'app.update': 'Aktualizovať appku',
+    'net.offline': 'Si offline. Uložené hry fungujú ďalej.',
+    'hero.title': 'Malá herňa. Veľké prestávky.',
+    'hero.text': 'Ulož si hru a hraj aj bez internetu.',
+    'card.no': 'No.',
+    'badge.available': 'Dostupné',
+    'badge.saved': 'Uložené',
+    'game.update': '↻ Aktualizovať',
+    'msg.gameUpdated': 'Hra je aktualizovaná na najnovšiu verziu.',
+    'clicker.desc': 'Ťukaj na tlačidlo a naháňaj čo najvyššie skóre.',
+    'guess.desc': 'Uhádni tajné číslo od 1 do 100 na čo najmenej pokusov.',
     'app.theme': 'Prepnúť svetlý/tmavý režim',
     'install.button': 'Inštalovať appku',
     'install.hint': 'Maj hry rovno na ploche.',
