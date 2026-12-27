@@ -1,0 +1,14 @@
+{
+  "name": "Pocket Arcade",
+  "short_name": "Arcade",
+  "lang": "sk",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#150f2e",
+  "theme_color": "#150f2e",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

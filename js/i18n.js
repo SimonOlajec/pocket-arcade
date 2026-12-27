@@ -1,0 +1,58 @@
+// Nový jazyk: pridaj objekt (napr. en) s rovnakými kľúčmi.
+const I18N = {
+  sk: {
+    'app.title': 'Pocket Arcade',
+    'app.update': 'Aktualizovať',
+    'lang.sk': 'SK',
+    'tab.catalog': 'Katalóg online',
+    'tab.offline': 'Moje offline hry',
+    'tab.upload': 'Nahrať hru',
+    'cat.arcade': 'Arkáda',
+    'cat.logic': 'Logická',
+    'cat.other': 'Iná',
+    'game.play': 'Hrať',
+    'game.download': 'Stiahnuť offline',
+    'game.downloaded': 'Stiahnuté',
+    'game.delete': 'Zmazať',
+    'game.close': 'Zavrieť hru',
+    'game.confirmDelete': 'Naozaj zmazať túto hru?',
+    'offline.empty': 'Zatiaľ nemáš žiadne hry. Stiahni si ich v Katalógu.',
+    'msg.saved': 'Hra je uložená na hranie offline.',
+    'msg.deleted': 'Hra bola zmazaná.',
+    'msg.dbError': 'Úložisko prehliadača zlyhalo. Skús to znova.',
+    'msg.updated': 'Aktualizované, načítavam…',
+    'msg.updateFail': 'Aktualizácia zlyhala. Skontroluj pripojenie.',
+    'upload.soon': 'Databázu pripojíme v ďalšom kroku, hra sa zatiaľ neodošle.',
+    'upload.name': 'Názov hry',
+    'upload.category': 'Kategória',
+    'upload.file': 'HTML súbor (max. 1,9 MB)',
+    'upload.submit': 'Nahrať hru',
+    'upload.tooBig': 'Súbor je väčší ako 1,9 MB.',
+    'upload.badType': 'Vyber súbor s príponou .html alebo .htm.',
+    'clicker.title': 'Kliker',
+    'clicker.hit': 'Klikni!',
+    'clicker.score': 'Skóre',
+    'clicker.reset': 'Od začiatku',
+    'guess.title': 'Hádaj číslo',
+    'guess.intro': 'Myslím si číslo od 1 do 100.',
+    'guess.check': 'Skontrolovať',
+    'guess.higher': 'Viac!',
+    'guess.lower': 'Menej!',
+    'guess.win': 'Trafil si! Počet pokusov:',
+    'guess.invalid': 'Zadaj celé číslo od 1 do 100.',
+    'guess.again': 'Nová hra'
+  }
+};
+
+let currentLang = window.CONFIG.DEFAULT_LANG;
+
+function t(key) {
+  return (I18N[currentLang] && I18N[currentLang][key]) || I18N.sk[key] || key;
+}
+
+function applyI18n(root = document) {
+  document.documentElement.lang = currentLang;
+  root.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+}

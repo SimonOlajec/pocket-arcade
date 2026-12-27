@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#150f2e">
+  <title data-i18n="app.title">Pocket Arcade</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" crossorigin="anonymous">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1 data-i18n="app.title">Pocket Arcade</h1>
+    <div class="top-actions">
+      <button id="btn-update" class="btn small" data-i18n="app.update">Aktualizovať</button>
+      <button id="btn-lang-sk" class="btn small active" data-i18n="lang.sk">SK</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="btn tab active" data-tab="catalog" data-i18n="tab.catalog">Katalóg online</button>
+    <button class="btn tab" data-tab="offline" data-i18n="tab.offline">Moje offline hry</button>
+    <button class="btn tab" data-tab="upload" data-i18n="tab.upload">Nahrať hru</button>
+  </nav>
+
+  <main>
+    <p id="status" class="status" role="status" hidden></p>
+    <section id="tab-catalog" class="panel"><div id="catalog-list" class="grid"></div></section>
+    <section id="tab-offline" class="panel" hidden><div id="offline-list" class="grid"></div></section>
+    <section id="tab-upload" class="panel" hidden>
+      <form id="upload-form" class="card">
+        <p class="note" data-i18n="upload.soon">Databázu pripojíme v ďalšom kroku.</p>
+        <label><span data-i18n="upload.name">Názov hry</span>
+          <input name="title" maxlength="40" required></label>
+        <label><span data-i18n="upload.category">Kategória</span>
+          <select name="category">
+            <option value="arcade" data-i18n="cat.arcade">Arkáda</option>
+            <option value="logic" data-i18n="cat.logic">Logická</option>
+            <option value="other" data-i18n="cat.other">Iná</option>
+          </select></label>
+        <label><span data-i18n="upload.file">HTML súbor (max. 1,9 MB)</span>
+          <input name="file" type="file" accept=".html,.htm,text/html" required></label>
+        <button class="btn primary" data-i18n="upload.submit">Nahrať hru</button>
+      </form>
+    </section>
+  </main>
+
+  <div id="modal" class="modal" role="dialog" aria-modal="true" hidden>
+    <div class="modal-bar">
+      <span id="modal-title"></span>
+      <button id="btn-close" class="btn danger" data-i18n="game.close">Zavrieť hru</button>
+    </div>
+    <iframe id="game-frame" sandbox="allow-scripts"></iframe>
+  </div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/db.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
