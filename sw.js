@@ -1,5 +1,5 @@
 // Po každej zmene súborov zvýš verziu.
-const CACHE = 'pocket-arcade-v2';
+const CACHE = 'pocket-arcade-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -11,11 +11,14 @@ const ASSETS = [
   './manifest.json',
   './icon.svg'
 ];
+// Ikony sa ukladajú zvlášť: ak ešte chýbajú, offline režim sa nerozbije.
+const ICONS = ['./icon-192.png', './icon-512.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 async function precache() {
   const cache = await caches.open(CACHE);
   await cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })));
+  await Promise.allSettled(ICONS.map((url) => cache.add(new Request(url, { cache: 'reload' }))));
 }
 
 self.addEventListener('install', (event) => {

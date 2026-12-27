@@ -11,7 +11,9 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 
 ## Štruktúra súborov
 - `index.html` – hlavné rozhranie (záložky: Katalóg online, Moje offline hry, Nahrať hru) + fullscreen `<iframe sandbox="allow-scripts">`
-- `css/style.css` – moderný dizajn (tmavý aj svetlý režim), na mobile spodná lišta a 2 stĺpce kariet
+- `css/style.css` – retro-arcade dizajn podľa `DIZAJN.md` (tmavý aj svetlý režim); mobil: spodná lišta, 1 stĺpec, bez Hero; od 768 px 2 stĺpce a Hero; od 1024 px 3 stĺpce
+- `DIZAJN.md` – dizajnový manuál
+- `icon-192.png`, `icon-512.png` – PNG ikony, generuje ich `make-icons.js` (`node make-icons.js`)
 - `js/config.js` – konfigurácia (Cloudflare API URL, max. veľkosť hry 1.9 MB)
 - `js/i18n.js` – slovník pre multijazyčnosť (`sk` predvolené, pripravené na ďalšie jazyky)
 - `js/db.js` – práca s IndexedDB (uloženie, načítanie a mazanie offline hier)
@@ -28,5 +30,8 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - [x] Krok 2: Nasadenie na GitHub Pages a test na mobile
 - [x] Krok 2.5: Nový dizajn, prepínač témy, mobilné rozloženie, tlačidlo „Inštalovať appku“ (`CACHE` v2, skontrolované čítaním)
 - [ ] Test Kroku 2.5 na mobile aj počítači
+- [x] Krok 2.6: Redizajn podľa `DIZAJN.md`, tlačidlo „↻ Aktualizovať“ pri uložených hrách, offline pruh, `CACHE` v3 (skontrolované čítaním)
+- [ ] Uložiť `icon-192.png` a `icon-512.png` do koreňa projektu a nahrať na GitHub
+- [ ] Test Kroku 2.6 a inštalácie v Chrome na mobile
 - [ ] Krok 3: Vytvorenie Cloudflare D1 databázy a Workeru na automatické nahrávanie hier
 - [ ] Krok 4: Pridanie prvých hier (OpenFront klon, 2D Brawl Stars cez WebRTC)
