@@ -1,0 +1,27 @@
+# Projekt: Pocket Arcade (Offline PWA Herný Portál)
+
+## Cieľ projektu
+Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného nahrávania hier do veľkosti max. 1,9 MB (1 súbor = kompletná hra).
+
+## Použité technológie (100 % zadarmo, bez karty)
+- **Frontend & Hosting:** HTML5, CSS3, Vanilla JS, PWA (Manifest + Service Worker) na GitHub Pages (`SimonOlajec/pocket-arcade`).
+- **Lokálne ukladanie v mobile:** IndexedDB (ukladá stiahnuté hry pre 100 % offline hranie).
+- **Backend & Databáza:** Cloudflare D1 (5 GB SQL databáza) + Cloudflare Workers (API s ochranou Turnstile).
+- **Špeciálne funkcie hier:** Lokálny multiplayer bez internetu (Split-screen alebo WebRTC cez Wi-Fi Hotspot + QR kód).
+
+## Štruktúra súborov
+- `index.html` – hlavné rozhranie (záložky: Katalóg online, Moje offline hry, Nahrať hru) + fullscreen `<iframe sandbox="allow-scripts">`
+- `css/style.css` – tmavý herný dizajn (dark mode), responzívne karty pre mobil
+- `js/config.js` – konfigurácia (Cloudflare API URL, max. veľkosť hry 1.9 MB)
+- `js/i18n.js` – slovník pre multijazyčnosť (`sk` predvolené, pripravené na ďalšie jazyky)
+- `js/db.js` – práca s IndexedDB (uloženie, načítanie a mazanie offline hier)
+- `js/api.js` – komunikácia s Cloudflare Workerom
+- `js/app.js` – hlavná aplikačná logika
+- `manifest.json` & `sw.js` – inštalácia na plochu a offline chod rozhrania
+
+## Stav projektu (Aktualizuj po každom kroku!)
+- [x] Založený GitHub repozitár `pocket-arcade` a prepojený Claude Desktop (MCP Filesystem)
+- [ ] Krok 1: Základná PWA aplikácia s lokálnym ukladaním (IndexedDB) a 2 ukážkovými hrami
+- [ ] Krok 2: Nasadenie na GitHub Pages a test na mobile v režime v lietadle
+- [ ] Krok 3: Vytvorenie Cloudflare D1 databázy a Workeru na automatické nahrávanie hier
+- [ ] Krok 4: Pridanie prvých hier (OpenFront klon, 2D Brawl Stars cez WebRTC)
