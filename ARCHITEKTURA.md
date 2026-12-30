@@ -34,7 +34,7 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - [x] Krok 2.6: Redizajn podľa `DIZAJN.md`, tlačidlo „↻ Aktualizovať“ pri uložených hrách, offline pruh, `CACHE` v3 (skontrolované čítaním)
 - [ ] Uložiť `icon-192.png` a `icon-512.png` do koreňa projektu a nahrať na GitHub
 - [ ] Test Kroku 2.6 a inštalácie v Chrome na mobile
-- [x] Krok 3 (kód): `js/api.js`, `worker/worker.js`, online katalóg, nahrávanie hier, tmavá lišta pri hraní, `CACHE` v4 (skontrolované čítaním)
+- [x] Krok 3 (kód): `js/api.js`, `worker/worker.js`, online katalóg, nahrávanie hier, tmavá lišta pri hraní, `CACHE` v5, stĺpce tabuľky `games` zosúladené (skontrolované čítaním)
 - [ ] Nasadiť `worker/worker.js` v Cloudflare a otestovať nahratie hry
 - [ ] Ochrana nahrávania (Turnstile)
 - [ ] Dizajn podľa ukážky: hlavička, hero s pixel automatom, číslované záložky, veľké karty (zatiaľ len svetlá paleta)

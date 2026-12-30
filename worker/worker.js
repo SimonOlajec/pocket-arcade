@@ -7,6 +7,10 @@
 //   category TEXT NOT NULL,
 //   author TEXT NOT NULL,
 //   html_code TEXT NOT NULL,
+//   size_bytes INTEGER NOT NULL,
+//   version INTEGER NOT NULL DEFAULT 1,
+//   reports INTEGER NOT NULL DEFAULT 0,
+//   status TEXT NOT NULL DEFAULT 'active',
 //   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 // );
 const MAX_BYTES = 1900000;
@@ -40,11 +44,12 @@ async function createGame(request, env) {
   if (!title || !description || !author || !html.trim() || !CATEGORIES.includes(category)) {
     return json({ error: 'invalid' }, 400);
   }
-  if (new TextEncoder().encode(html).length > MAX_BYTES) return json({ error: 'too_big' }, 413);
+  const sizeBytes = new TextEncoder().encode(html).length;
+  if (sizeBytes > MAX_BYTES) return json({ error: 'too_big' }, 413);
 
   const result = await env.DB
-    .prepare('INSERT INTO games (title, description, category, author, html_code) VALUES (?, ?, ?, ?, ?)')
-    .bind(title, description, category, author, html)
+    .prepare("INSERT INTO games (title, description, category, author, html_code, size_bytes, version, reports, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, 0, 'active', CURRENT_TIMESTAMP)")
+    .bind(title, description, category, author, html, sizeBytes)
     .run();
   return json({ id: result.meta.last_row_id }, 201);
 }
@@ -56,7 +61,7 @@ export default {
     try {
       if (request.method === 'GET' && path === '/api/games') {
         const { results } = await env.DB
-          .prepare('SELECT id, title, description, category, author, created_at FROM games ORDER BY id DESC LIMIT 200')
+          .prepare('SELECT id, title, description, category, author, size_bytes, version, reports, status, created_at FROM games ORDER BY id DESC LIMIT 200')
           .all();
         return json({ games: results });
       }
