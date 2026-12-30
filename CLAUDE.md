@@ -15,3 +15,4 @@ Pri každej práci na tomto projekte bezpodmienečne dodržuj tieto pravidlá:
 8. **Multijazyčnosť (i18n):** Nikdy nepíš texty používateľského rozhrania natvrdo do `app.js` bez prekladového kľúča. Všetky texty musia ísť cez prekladový systém v `js/i18n.js` (atribút `data-i18n` v HTML a funkcia `t('kluc')` v JS), aby bolo možné kedykoľvek pridať ďalší jazyk.
 9. **Cesty pre GitHub Pages:** Vždy používaj relatívne cesty s bodkou (napr. `./css/style.css`, `./js/app.js`, `./manifest.json`), nikdy absolútne cesty začínajúce lomítkom `/`, pretože projekt beží v podpriečinku `/pocket-arcade/`.
 10. **Mobilná ergonómia hier:** Pri otvorení hry v modálnom okne zablokuj scrollovanie hlavnej stránky (`overflow: hidden` na `body`), aby potiahnutie prstom v hre nespustilo obnovenie stránky (pull-to-refresh). Pridaj aj tlačidlo na vynútenú aktualizáciu Service Workera.
+11. **Dizajn** Pri každej úprave vzhľadu sa riaď súborom DIZAJN.md
