@@ -17,7 +17,8 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - `js/config.js` – konfigurácia (Cloudflare API URL, max. veľkosť hry 1.9 MB)
 - `js/i18n.js` – slovník pre multijazyčnosť (`sk` predvolené, pripravené na ďalšie jazyky)
 - `js/db.js` – práca s IndexedDB (uloženie, načítanie a mazanie offline hier)
-- `js/api.js` – komunikácia s Cloudflare Workerom (zatiaľ nevytvorený, Krok 3)
+- `js/api.js` – komunikácia s Cloudflare Workerom 
+- `worker/worker.js` – API pre Cloudflare Worker (D1 binding `DB`, tabuľka `games`); nasadzuje sa ručne v Cloudflare
 - `icon.svg` – pixelová ikona PWA
 - `js/app.js` – hlavná aplikačná logika
 - `manifest.json` & `sw.js` – inštalácia na plochu a offline chod rozhrania
@@ -33,5 +34,8 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - [x] Krok 2.6: Redizajn podľa `DIZAJN.md`, tlačidlo „↻ Aktualizovať“ pri uložených hrách, offline pruh, `CACHE` v3 (skontrolované čítaním)
 - [ ] Uložiť `icon-192.png` a `icon-512.png` do koreňa projektu a nahrať na GitHub
 - [ ] Test Kroku 2.6 a inštalácie v Chrome na mobile
-- [ ] Krok 3: Vytvorenie Cloudflare D1 databázy a Workeru na automatické nahrávanie hier
+- [x] Krok 3 (kód): `js/api.js`, `worker/worker.js`, online katalóg, nahrávanie hier, tmavá lišta pri hraní, `CACHE` v4 (skontrolované čítaním)
+- [ ] Nasadiť `worker/worker.js` v Cloudflare a otestovať nahratie hry
+- [ ] Ochrana nahrávania (Turnstile)
+- [ ] Dizajn podľa ukážky: hlavička, hero s pixel automatom, číslované záložky, veľké karty (zatiaľ len svetlá paleta)
 - [ ] Krok 4: Pridanie prvých hier (OpenFront klon, 2D Brawl Stars cez WebRTC)

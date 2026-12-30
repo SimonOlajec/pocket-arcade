@@ -56,6 +56,8 @@ start();`);
     { id: 'demo-guess', no: 2, titleKey: 'guess.title', descKey: 'guess.desc', catKey: 'cat.logic', build: guessGame }
   ];
 
+  let online = []; // hry z databázy (bez html_code)
+
   // Pixel-art náhľady: [oranžová časť, svetlá časť] v mriežke 32x18
   const ART = {
     'demo-clicker': ['M13 6h6v1h2v4H11V7h2z', 'M9 11h14v4H9zM15 1h2v3h-2zM10 3h2v2h-2zM20 3h2v2h-2z'],
@@ -67,7 +69,7 @@ start();`);
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
     $('#btn-theme').textContent = theme === 'light' ? '☾' : '☀';
-    $('meta[name="theme-color"]').content = theme === 'light' ? '#ececf1' : '#18181f';
+    $('meta[name="theme-color"]').content = theme === 'light' ? '#eee5d3' : '#18181f';
   }
 
   function toggleTheme() {
@@ -98,7 +100,7 @@ start();`);
     const el = $('#status');
     el.textContent = t(key);
     // tyrkysová iba pre pozitívne stavy
-    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated'].includes(key));
+    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'upload.done'].includes(key));
     el.hidden = false;
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => { el.hidden = true; }, 4000);
@@ -127,7 +129,8 @@ start();`);
     const thumb = textEl('div', 'thumb', '');
     thumb.setAttribute('aria-hidden', 'true');
     thumb.innerHTML = `<svg viewBox="0 0 32 18" shape-rendering="crispEdges"><path fill="#ff5a36" d="${main}"/><path fill="#f2f2f5" d="${light}"/></svg>`;
-    const number = entry ? String(entry.no).padStart(3, '0') : '---';
+    const no = entry ? entry.no : game.remoteId && game.remoteId + DEMOS.length;
+    const number = no ? String(no).padStart(3, '0') : '---';
     const meta = textEl('div', 'meta', '');
     meta.append(
       textEl('span', 'no', `${t('card.no')} ${number}`),
@@ -135,14 +138,17 @@ start();`);
     );
     const actions = textEl('div', 'card-actions', '');
     actions.append(...buttons);
-    el.append(thumb, meta, textEl('h2', '', t(game.titleKey)));
-    if (entry) el.append(textEl('p', 'desc', t(entry.descKey)));
-    el.append(textEl('p', 'cat', t(game.catKey)), actions);
+    el.append(thumb, meta, textEl('h2', '', game.title || t(game.titleKey)));
+    const desc = entry ? t(entry.descKey) : game.desc;
+    if (desc) el.append(textEl('p', 'desc', desc));
+    const category = t(game.catKey);
+    el.append(textEl('p', 'cat', game.author ? `${category} · ${game.author}` : category), actions);
     return el;
   }
 
   function play(game, html) {
-    $('#modal-title').textContent = t(game.titleKey);
+    $('#modal-title').textContent = game.title || t(game.titleKey);
+    $('meta[name="theme-color"]').content = '#0d0f12';
     $('#game-frame').srcdoc = html;
     $('#modal').hidden = false;
     document.body.classList.add('no-scroll');
@@ -153,12 +159,47 @@ start();`);
     $('#modal').hidden = true;
     $('#game-frame').srcdoc = '';
     document.body.classList.remove('no-scroll');
+    applyTheme(document.documentElement.dataset.theme);
+  }
+
+  // Vstavaná hra sa vygeneruje, online hra sa stiahne z databázy.
+  const getHtml = async (game) => (game.build ? game.build() : (await API.getGame(game.remoteId)).html_code);
+
+  async function playFromCatalog(game) {
+    try {
+      play(game, await getHtml(game));
+    } catch (err) {
+      console.error(err);
+      showStatus('msg.apiError');
+    }
+  }
+
+  async function loadCatalog() {
+    try {
+      online = (await API.listGames()).map((g) => ({
+        id: `db-${g.id}`, remoteId: g.id, title: g.title, desc: g.description,
+        author: g.author, catKey: `cat.${g.category}`
+      }));
+      await render();
+    } catch (err) {
+      console.error(err);
+      showStatus('msg.apiError');
+    }
   }
 
   // Uloží alebo prepíše hru aktuálnou verziou z katalógu.
   async function save(game, messageKey) {
+    let html;
     try {
-      await DB.saveGame({ id: game.id, titleKey: game.titleKey, catKey: game.catKey, html: game.build() });
+      html = await getHtml(game);
+    } catch (err) {
+      console.error(err);
+      showStatus('msg.apiError');
+      return;
+    }
+    try {
+      const { id, remoteId, titleKey, title, desc, author, catKey } = game;
+      await DB.saveGame({ id, remoteId, titleKey, title, desc, author, catKey, html });
       showStatus(messageKey);
       await render();
     } catch (err) {
@@ -189,15 +230,15 @@ start();`);
     }
     const ids = new Set(saved.map((g) => g.id));
 
-    $('#catalog-list').replaceChildren(...DEMOS.map((game) => {
+    $('#catalog-list').replaceChildren(...[...DEMOS, ...online].map((game) => {
       const have = ids.has(game.id);
       const dl = button(have ? 'game.downloaded' : 'game.download', '', () => save(game, 'msg.saved'));
       dl.disabled = have;
-      return card(game, [button('game.play', 'primary', () => play(game, game.build())), dl], have);
+      return card(game, [button('game.play', 'primary', () => playFromCatalog(game)), dl], have);
     }));
 
     const offline = saved.map((game) => {
-      const latest = DEMOS.find((d) => d.id === game.id);
+      const latest = DEMOS.find((d) => d.id === game.id) || (game.remoteId ? game : null);
       const update = button('game.update', '', () => save(latest, 'msg.gameUpdated'));
       update.disabled = !latest;
       return card(game, [
@@ -219,12 +260,36 @@ start();`);
     document.querySelectorAll('.panel').forEach((p) => { p.hidden = p.id !== `tab-${name}`; });
   }
 
-  function submitUpload(event) {
+  // Vybraný súbor má prednosť pred vloženým kódom.
+  async function submitUpload(event) {
     event.preventDefault();
-    const file = event.target.elements.file.files[0];
-    if (!file || !/\.html?$/i.test(file.name)) return showStatus('upload.badType');
-    if (file.size > CONFIG.MAX_GAME_BYTES) return showStatus('upload.tooBig');
-    showStatus('upload.soon');
+    const form = event.target;
+    const { title, description, category, author, file, code } = form.elements;
+    const picked = file.files[0];
+    if (![title, description, author].every((field) => field.value.trim())) return showStatus('upload.missing');
+    if (picked && !/\.html?$/i.test(picked.name)) return showStatus('upload.badType');
+    if (picked && picked.size > CONFIG.MAX_GAME_BYTES) return showStatus('upload.tooBig');
+    const submit = form.querySelector('button');
+    submit.disabled = true;
+    try {
+      const html = picked ? await picked.text() : code.value;
+      if (!html.trim()) return showStatus('upload.noCode');
+      if (new Blob([html]).size > CONFIG.MAX_GAME_BYTES) return showStatus('upload.tooBig');
+      showStatus('upload.sending');
+      await API.uploadGame({
+        title: title.value.trim(), description: description.value.trim(),
+        category: category.value, author: author.value.trim(), html_code: html
+      });
+      form.reset();
+      showTab('catalog');
+      await loadCatalog();
+      showStatus('upload.done');
+    } catch (err) {
+      console.error(err);
+      showStatus(err.message === 'too_big' ? 'upload.tooBig' : 'upload.fail');
+    } finally {
+      submit.disabled = false;
+    }
   }
 
   // Vynútená aktualizácia: SW stiahne nanovo všetky súbory, potom sa stránka obnoví.
@@ -267,7 +332,8 @@ start();`);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').hidden) closeGame(); });
   $('#upload-form').addEventListener('submit', submitUpload);
   $('#btn-update').addEventListener('click', forceUpdate);
-  render();
+  window.addEventListener('online', loadCatalog);
+  render().then(loadCatalog);
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch((err) => console.error(err));

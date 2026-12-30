@@ -44,17 +44,22 @@
     <section id="tab-offline" class="panel" hidden><div id="offline-list" class="grid"></div></section>
     <section id="tab-upload" class="panel" hidden>
       <form id="upload-form" class="card">
-        <p class="note" data-i18n="upload.soon">Databázu pripojíme v ďalšom kroku.</p>
         <label><span data-i18n="upload.name">Názov hry</span>
           <input name="title" maxlength="40" required></label>
+        <label><span data-i18n="upload.desc">Popis</span>
+          <input name="description" maxlength="160" required></label>
         <label><span data-i18n="upload.category">Kategória</span>
           <select name="category">
             <option value="arcade" data-i18n="cat.arcade">Arkáda</option>
             <option value="logic" data-i18n="cat.logic">Logická</option>
             <option value="other" data-i18n="cat.other">Iná</option>
           </select></label>
+        <label><span data-i18n="upload.author">Autor</span>
+          <input name="author" maxlength="30" required></label>
         <label><span data-i18n="upload.file">HTML súbor (max. 1,9 MB)</span>
-          <input name="file" type="file" accept=".html,.htm,text/html" required></label>
+          <input name="file" type="file" accept=".html,.htm,text/html"></label>
+        <label><span data-i18n="upload.code">Alebo vlož HTML kód</span>
+          <textarea name="code" rows="6" spellcheck="false"></textarea></label>
         <button class="btn primary" data-i18n="upload.submit">Nahrať hru</button>
       </form>
     </section>
@@ -76,6 +81,7 @@
   <script src="./js/config.js"></script>
   <script src="./js/i18n.js"></script>
   <script src="./js/db.js"></script>
+  <script src="./js/api.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>
