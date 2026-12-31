@@ -12,14 +12,17 @@
 //   version INTEGER NOT NULL DEFAULT 1,
 //   reports INTEGER NOT NULL DEFAULT 0,
 //   status TEXT NOT NULL DEFAULT 'active',
+//   plays INTEGER NOT NULL DEFAULT 0,
+//   likes INTEGER NOT NULL DEFAULT 0,
+//   featured INTEGER NOT NULL DEFAULT 0,
 //   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 // );
 const MAX_BYTES = 1900000;
 const REPORT_LIMIT = 3;
-const CATEGORIES = ['arcade', 'logic', 'other'];
+const CATEGORIES = ['arcade', 'strategy', 'multiplayer', 'logic', 'other'];
 const STATUSES = ['active', 'hidden'];
 const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
-const LIST_COLUMNS = 'id, title, description, category, author, size_bytes, version, reports, status, created_at';
+const LIST_COLUMNS = 'id, title, description, category, author, size_bytes, version, reports, status, created_at, plays, likes, featured';
 // Textová kontrola kódu hry. RTCPeerConnection je zámerne povolené (lokálny multiplayer).
 const FORBIDDEN = [
   ['<script src="http', /<script\b[^<>]*?[\s"'\/]src\s*=\s*["']?\s*(?:https?:)?\/\//i],
@@ -111,6 +114,15 @@ async function reportGame(id, env) {
   return game ? json(game) : json({ error: 'not_found' }, 404);
 }
 
+// column je vždy iba 'plays' alebo 'likes' (z kódu, nie od používateľa).
+async function bumpCounter(id, column, env) {
+  const game = await env.DB
+    .prepare(`UPDATE games SET ${column} = COALESCE(${column}, 0) + 1 WHERE id = ? AND status = 'active' RETURNING ${column}`)
+    .bind(id)
+    .first();
+  return game ? json(game) : json({ error: 'not_found' }, 404);
+}
+
 async function handleAdmin(request, env, path) {
   if (!(await isAdmin(request, env))) return json({ error: 'unauthorized' }, 401);
 
@@ -131,7 +143,32 @@ async function handleAdmin(request, env, path) {
     return result.meta.changes ? json({ ok: true }) : json({ error: 'not_found' }, 404);
   }
 
+  const featuredMatch = path.match(/^\/api\/admin\/games\/(\d+)\/featured$/);
+  if (request.method === 'POST' && featuredMatch) {
+    const body = await request.json().catch(() => null);
+    if (body?.featured !== 0 && body?.featured !== 1) return json({ error: 'invalid' }, 400);
+    const result = await env.DB.prepare('UPDATE games SET featured = ? WHERE id = ?')
+      .bind(body.featured, Number(featuredMatch[1])).run();
+    return result.meta.changes ? json({ ok: true }) : json({ error: 'not_found' }, 404);
+  }
+
+  const editMatch = path.match(/^\/api\/admin\/games\/(\d+)\/edit$/);
+  if (request.method === 'POST' && editMatch) {
+    const body = await request.json().catch(() => null);
+    const title = clean(body?.title, 40);
+    const description = clean(body?.description, 160);
+    if (!title || !description || !CATEGORIES.includes(body?.category)) return json({ error: 'invalid' }, 400);
+    const result = await env.DB.prepare('UPDATE games SET title = ?, description = ?, category = ? WHERE id = ?')
+      .bind(title, description, body.category, Number(editMatch[1])).run();
+    return result.meta.changes ? json({ ok: true }) : json({ error: 'not_found' }, 404);
+  }
+
   const gameMatch = path.match(/^\/api\/admin\/games\/(\d+)$/);
+  // Kód hry pre správcu, aj keď je skrytá. Nezapočíta sa do hraní.
+  if (request.method === 'GET' && gameMatch) {
+    const game = await env.DB.prepare('SELECT id, html_code FROM games WHERE id = ?').bind(Number(gameMatch[1])).first();
+    return game ? json(game) : json({ error: 'not_found' }, 404);
+  }
   if (request.method === 'DELETE' && gameMatch) {
     const result = await env.DB.prepare('DELETE FROM games WHERE id = ?').bind(Number(gameMatch[1])).run();
     return result.meta.changes ? json({ ok: true }) : json({ error: 'not_found' }, 404);
@@ -148,7 +185,7 @@ export default {
       if (path.startsWith('/api/admin/')) return await handleAdmin(request, env, path);
       if (request.method === 'GET' && path === '/api/games') {
         const { results } = await env.DB
-          .prepare(`SELECT ${LIST_COLUMNS} FROM games WHERE status = 'active' ORDER BY id DESC LIMIT 200`)
+          .prepare(`SELECT ${LIST_COLUMNS} FROM games WHERE status = 'active' ORDER BY featured DESC, id DESC LIMIT 200`)
           .all();
         return json({ games: results });
       }
@@ -160,6 +197,10 @@ export default {
           .bind(Number(match[1]))
           .first();
         return game ? json(game) : json({ error: 'not_found' }, 404);
+      }
+      const counterMatch = path.match(/^\/api\/games\/(\d+)\/(like|play)$/);
+      if (request.method === 'POST' && counterMatch) {
+        return await bumpCounter(Number(counterMatch[1]), `${counterMatch[2]}s`, env);
       }
       const reportMatch = path.match(/^\/api\/games\/(\d+)\/report$/);
       if (request.method === 'POST' && reportMatch) return await reportGame(Number(reportMatch[1]), env);

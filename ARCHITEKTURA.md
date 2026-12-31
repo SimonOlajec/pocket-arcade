@@ -42,6 +42,9 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - [ ] Test Kroku 3.5
 - [x] Krok 3.6 (kód): CSP v iframe hry, `frame-src` v `index.html` proti presmerovaniu, SDK mostík, ukladanie postupu (IndexedDB verzia 2, nový store `saves`), návod a šablóna, `CACHE` v7 (skontrolované čítaním, nespustené)
 - [ ] Test Kroku 3.6
+- [x] Krok C (kód): vyhľadávanie, filtre, zoradenie, štítok TOP, lajky a počet hraní, rozšírený Admin, kategórie Stratégia a Multiplayer, `CACHE` v8 (skontrolované čítaním, nespustené)
+- [ ] Nasadiť nový `worker/worker.js` v Cloudflare a otestovať Krok C
+- [ ] Zvážiť: limit lajkov a hraní na serveri (teraz sa dajú umelo navýšiť)
 - [ ] Zvážiť: limit nahlásení na serveri; WebRTC (STUN) CSP neblokuje
 - [ ] Dizajn podľa ukážky: hlavička, hero s pixel automatom, číslované záložky, veľké karty (zatiaľ len svetlá paleta)
 - [ ] Krok 4: Pridanie prvých hier (OpenFront klon, 2D Brawl Stars cez WebRTC)

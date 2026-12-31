@@ -42,6 +42,23 @@
         <h2 data-i18n="hero.title">Malá herňa. Veľké prestávky.</h2>
         <p data-i18n="hero.text">Ulož si hru a hraj aj bez internetu.</p>
       </div>
+      <div id="filters" class="filters">
+        <input id="f-search" type="search" data-i18n-aria="filter.search" data-i18n-ph="filter.search">
+        <select id="f-category" data-i18n-aria="filter.category">
+          <option value="all" data-i18n="filter.all"></option>
+          <option value="arcade" data-i18n="cat.arcade"></option>
+          <option value="strategy" data-i18n="cat.strategy"></option>
+          <option value="multiplayer" data-i18n="cat.multiplayer"></option>
+          <option value="logic" data-i18n="filter.logic"></option>
+          <option value="other" data-i18n="filter.other"></option>
+        </select>
+        <select id="f-sort" data-i18n-aria="filter.sort">
+          <option value="featured" data-i18n="sort.featured"></option>
+          <option value="newest" data-i18n="sort.newest"></option>
+          <option value="plays" data-i18n="sort.plays"></option>
+          <option value="likes" data-i18n="sort.likes"></option>
+        </select>
+      </div>
       <div id="catalog-list" class="grid"></div>
     </section>
     <section id="tab-offline" class="panel" hidden><div id="offline-list" class="grid"></div></section>
@@ -67,6 +84,8 @@
         <label><span data-i18n="upload.category">Kategória</span>
           <select name="category">
             <option value="arcade" data-i18n="cat.arcade">Arkáda</option>
+            <option value="strategy" data-i18n="cat.strategy">Stratégia</option>
+            <option value="multiplayer" data-i18n="cat.multiplayer">Multiplayer</option>
             <option value="logic" data-i18n="cat.logic">Logická</option>
             <option value="other" data-i18n="cat.other">Iná</option>
           </select></label>
@@ -87,6 +106,16 @@
           <input name="key" type="password" autocomplete="current-password" required></label>
         <button class="btn primary" data-i18n="admin.login">Prihlásiť</button>
       </form>
+      <div id="admin-panel" hidden>
+        <div id="admin-stats" class="stats-panel"></div>
+        <label class="admin-filter"><span data-i18n="admin.status"></span>
+          <select id="admin-filter">
+            <option value="all" data-i18n="filter.all"></option>
+            <option value="active" data-i18n="admin.filterActive"></option>
+            <option value="hidden" data-i18n="admin.filterHidden"></option>
+            <option value="reported" data-i18n="admin.filterReported"></option>
+          </select></label>
+      </div>
       <div id="admin-list" class="grid"></div>
     </section>
 

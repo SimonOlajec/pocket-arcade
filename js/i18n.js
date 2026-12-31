@@ -96,7 +96,37 @@ const I18N = {
     'msg.saveFail': 'Postup v hre sa nepodarilo uložiť.',
     'template.title': 'Moja hra',
     'template.score': 'Skóre',
-    'template.add': '+1 bod'
+    'template.add': '+1 bod',
+    'cat.strategy': 'Stratégia',
+    'cat.multiplayer': 'Multiplayer',
+    'badge.top': '★ TOP',
+    'filter.search': 'Hľadať podľa názvu alebo autora',
+    'filter.category': 'Kategória',
+    'filter.all': 'Všetky',
+    'filter.logic': 'Logické',
+    'filter.other': 'Ostatné',
+    'filter.sort': 'Zoradenie',
+    'filter.empty': 'Žiadna hra nezodpovedá filtru.',
+    'sort.featured': 'Odporúčané',
+    'sort.newest': 'Najnovšie',
+    'sort.plays': 'Najhranejšie',
+    'sort.likes': 'Najobľúbenejšie',
+    'game.like': 'Páči sa mi',
+    'game.plays': 'Počet hraní',
+    'msg.likeFail': 'Lajk sa nepodarilo odoslať. Skús to znova.',
+    'admin.status': 'Stav',
+    'admin.filterActive': 'Aktívne',
+    'admin.filterHidden': 'Skryté',
+    'admin.filterReported': 'Nahlásené',
+    'admin.total': 'Hier spolu',
+    'admin.hiddenCount': 'Skrytých',
+    'admin.size': 'Veľkosť hier',
+    'admin.test': '▶ Otestovať',
+    'admin.feature': '★ Odporučiť',
+    'admin.unfeature': '★ Zrušiť odporúčanie',
+    'admin.edit': '✎ Upraviť',
+    'admin.save': 'Uložiť zmeny',
+    'admin.cancel': 'Zrušiť'
   }
 };
 
@@ -110,6 +140,9 @@ function applyI18n(root = document) {
   document.documentElement.lang = currentLang;
   root.querySelectorAll('[data-i18n]').forEach((el) => {
     el.textContent = t(el.dataset.i18n);
+  });
+  root.querySelectorAll('[data-i18n-ph]').forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPh);
   });
   root.querySelectorAll('[data-i18n-aria]').forEach((el) => {
     const label = t(el.dataset.i18nAria);

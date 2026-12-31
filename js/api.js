@@ -27,6 +27,11 @@ const API = (() => {
       body: JSON.stringify(game)
     }),
     reportGame: (id) => request(`/api/games/${encodeURIComponent(id)}/report`, { method: 'POST' }),
+    likeGame: (id) => request(`/api/games/${encodeURIComponent(id)}/like`, { method: 'POST' }),
+    playGame: (id) => request(`/api/games/${encodeURIComponent(id)}/play`, { method: 'POST' }),
+    adminGetGame: (key, id) => admin(key, `/${encodeURIComponent(id)}`),
+    adminSetFeatured: (key, id, featured) => admin(key, `/${encodeURIComponent(id)}/featured`, 'POST', { featured }),
+    adminEdit: (key, id, data) => admin(key, `/${encodeURIComponent(id)}/edit`, 'POST', data),
     adminList: async (key) => (await admin(key, '')).games,
     adminSetStatus: (key, id, status) => admin(key, `/${encodeURIComponent(id)}/status`, 'POST', { status }),
     adminDelete: (key, id) => admin(key, `/${encodeURIComponent(id)}`, 'DELETE')

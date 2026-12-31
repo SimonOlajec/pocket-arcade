@@ -60,6 +60,7 @@ start();`);
   ];
 
   let online = []; // hry z databázy (bez html_code)
+  let savedIds = new Set(); // ID hier uložených offline
 
   // Pixel-art náhľady: [oranžová časť, svetlá časť] v mriežke 32x18
   const ART = {
@@ -139,6 +140,7 @@ start();`);
       textEl('span', 'no', `${t('card.no')} ${number}`),
       textEl('span', isSaved ? 'badge ok' : 'badge', t(isSaved ? 'badge.saved' : 'badge.available'))
     );
+    if (game.featured) meta.firstChild.after(textEl('span', 'badge top-pick', t('badge.top')));
     const actions = textEl('div', 'card-actions', '');
     actions.append(...buttons);
     el.append(thumb, meta, textEl('h2', '', game.title || t(game.titleKey)));
@@ -231,6 +233,7 @@ start();`);
   async function playFromCatalog(game) {
     try {
       await play(game, await getHtml(game));
+      countPlay(game);
     } catch (err) {
       console.error(err);
       showStatus('msg.apiError');
@@ -241,7 +244,8 @@ start();`);
     try {
       online = (await API.listGames()).map((g) => ({
         id: `db-${g.id}`, remoteId: g.id, title: g.title, desc: g.description,
-        author: g.author, catKey: `cat.${g.category}`
+        author: g.author, catKey: `cat.${g.category}`,
+        plays: g.plays || 0, likes: g.likes || 0, featured: g.featured === 1
       }));
       await render();
     } catch (err) {
@@ -283,15 +287,24 @@ start();`);
     }
   }
 
-  // Zapamätané nahlásenia: z jedného prehliadača sa hra nahlási iba raz.
+  // Zapamätané ID hier: jeden prehliadač nahlási aj lajkne hru iba raz.
   const REPORTED_KEY = 'pocket-arcade-reported';
-  function getReported() {
+  const LIKED_KEY = 'pocket-arcade-liked';
+  function getIds(key) {
     try {
-      const list = JSON.parse(localStorage.getItem(REPORTED_KEY));
+      const list = JSON.parse(localStorage.getItem(key));
       return Array.isArray(list) ? list : [];
     } catch (err) {
       console.error(err);
       return [];
+    }
+  }
+
+  function addId(key, id) {
+    try {
+      localStorage.setItem(key, JSON.stringify([...getIds(key), id]));
+    } catch (err) {
+      console.error(err);
     }
   }
 
@@ -300,11 +313,7 @@ start();`);
     btn.disabled = true;
     try {
       const result = await API.reportGame(game.remoteId);
-      try {
-        localStorage.setItem(REPORTED_KEY, JSON.stringify([...getReported(), game.id]));
-      } catch (err) {
-        console.error(err);
-      }
+      addId(REPORTED_KEY, game.id);
       if (result.status === 'hidden') await loadCatalog();
       showStatus('msg.reported');
     } catch (err) {
@@ -321,9 +330,88 @@ start();`);
     b.textContent = '⚑';
     b.title = t('game.report');
     b.setAttribute('aria-label', t('game.report'));
-    b.disabled = getReported().includes(game.id);
+    b.disabled = getIds(REPORTED_KEY).includes(game.id);
     b.addEventListener('click', () => report(game, b));
     return b;
+  }
+
+  // Počítadlo hraní: offline alebo pri chybe sa potichu preskočí, hru to nezdrží.
+  async function countPlay(game) {
+    if (!game.remoteId) return;
+    try {
+      const { plays } = await API.playGame(game.remoteId);
+      const found = online.find((g) => g.id === game.id);
+      if (found) {
+        found.plays = plays;
+        renderCatalog();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function like(game, btn) {
+    btn.disabled = true;
+    try {
+      const { likes } = await API.likeGame(game.remoteId);
+      game.likes = likes;
+      addId(LIKED_KEY, game.id);
+      btn.textContent = `♥ ${likes}`;
+    } catch (err) {
+      console.error(err);
+      btn.disabled = false;
+      showStatus('msg.likeFail');
+    }
+  }
+
+  function statsRow(game) {
+    const row = textEl('div', 'stats', '');
+    const plays = textEl('span', '', `▶ ${game.plays}`);
+    plays.title = t('game.plays');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn like';
+    btn.textContent = `♥ ${game.likes}`;
+    btn.title = t('game.like');
+    btn.setAttribute('aria-label', `${t('game.like')} (${game.likes})`);
+    btn.disabled = getIds(LIKED_KEY).includes(game.id);
+    btn.addEventListener('click', () => like(game, btn));
+    row.append(plays, btn);
+    return row;
+  }
+
+  // Porovnanie bez ohľadu na veľké písmená a diakritiku.
+  const fold = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  function filteredGames() {
+    const query = fold($('#f-search').value.trim());
+    const category = $('#f-category').value;
+    const sort = $('#f-sort').value;
+    const value = (g) => {
+      if (sort === 'featured') return g.featured ? 1 : 0;
+      if (sort === 'newest') return g.remoteId || 0;
+      return g[sort] || 0;
+    };
+    return [...DEMOS, ...online]
+      .filter((g) => category === 'all' || g.catKey === `cat.${category}`)
+      .filter((g) => fold(g.title || t(g.titleKey)).includes(query) || fold(g.author).includes(query))
+      .sort((a, b) => value(b) - value(a) || (b.remoteId || 0) - (a.remoteId || 0));
+  }
+
+  function renderCatalog() {
+    const cards = filteredGames().map((game) => {
+      const have = savedIds.has(game.id);
+      const dl = button(have ? 'game.downloaded' : 'game.download', '', () => save(game, 'msg.saved'));
+      dl.disabled = have;
+      const el = card(game, [button('game.play', 'primary', () => playFromCatalog(game)), dl], have);
+      // Nahlásiť a lajkovať sa dajú iba online hry, vstavané ukážky nie sú v databáze.
+      if (game.remoteId) {
+        el.querySelector('.cat').append(flagButton(game));
+        el.querySelector('.card-actions').before(statsRow(game));
+      }
+      return el;
+    });
+    $('#catalog-list').replaceChildren(...(cards.length ? cards : [textEl('p', '', t('filter.empty'))]));
   }
 
   async function render() {
@@ -334,24 +422,19 @@ start();`);
       console.error(err);
       showStatus('msg.dbError');
     }
-    const ids = new Set(saved.map((g) => g.id));
-
-    $('#catalog-list').replaceChildren(...[...DEMOS, ...online].map((game) => {
-      const have = ids.has(game.id);
-      const dl = button(have ? 'game.downloaded' : 'game.download', '', () => save(game, 'msg.saved'));
-      dl.disabled = have;
-      const el = card(game, [button('game.play', 'primary', () => playFromCatalog(game)), dl], have);
-      // Nahlásiť sa dajú iba online hry, vstavané ukážky nie sú v databáze.
-      if (game.remoteId) el.querySelector('.cat').append(flagButton(game));
-      return el;
-    }));
+    savedIds = new Set(saved.map((g) => g.id));
+    renderCatalog();
 
     const offline = saved.map((game) => {
-      const latest = DEMOS.find((d) => d.id === game.id) || (game.remoteId ? game : null);
+      // Aktualizácia berie aj nový názov, popis a kategóriu z katalógu.
+      const latest = DEMOS.find((d) => d.id === game.id) || online.find((o) => o.id === game.id) || (game.remoteId ? game : null);
       const update = button('game.update', '', () => save(latest, 'msg.gameUpdated'));
       update.disabled = !latest;
       return card(game, [
-        button('game.play', 'primary', () => play(game, game.html)),
+        button('game.play', 'primary', async () => {
+          await play(game, game.html);
+          countPlay(game);
+        }),
         update,
         button('game.delete', 'danger', () => remove(game))
       ], true);
@@ -473,8 +556,49 @@ start();`);
     if (err.message !== 'unauthorized') return showStatus('admin.fail');
     adminKey = '';
     $('#admin-form').hidden = false;
+    $('#admin-panel').hidden = true;
     $('#admin-list').replaceChildren();
     showStatus('admin.badKey');
+  }
+
+  async function testGame(game) {
+    try {
+      const { html_code: html } = await API.adminGetGame(adminKey, game.id);
+      // Vlastné ID, aby test neprepísal uložený postup hráča.
+      await play({ id: `test-${game.id}`, title: game.title }, html);
+    } catch (err) {
+      adminError(err);
+    }
+  }
+
+  function editGame(game, el) {
+    const form = textEl('form', 'card', '');
+    const field = (value, max, key) => {
+      const input = document.createElement('input');
+      input.value = value;
+      input.maxLength = max;
+      input.required = true;
+      input.setAttribute('aria-label', t(key));
+      return input;
+    };
+    const title = field(game.title, 40, 'upload.name');
+    const description = field(game.description, 160, 'upload.desc');
+    const category = $('#upload-form select').cloneNode(true);
+    category.value = game.category;
+    category.setAttribute('aria-label', t('upload.category'));
+    const submit = button('admin.save', 'primary', () => {});
+    submit.type = 'submit';
+    const actions = textEl('div', 'card-actions', '');
+    actions.append(submit, button('admin.cancel', '', () => form.replaceWith(el)));
+    form.append(title, description, category, actions);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      adminAction(() => API.adminEdit(adminKey, game.id, {
+        title: title.value, description: description.value, category: category.value
+      }));
+    });
+    el.replaceWith(form);
+    title.focus();
   }
 
   function adminCard(game) {
@@ -482,6 +606,10 @@ start();`);
     const el = textEl('article', isHidden ? 'card off' : 'card', '');
     const actions = textEl('div', 'card-actions', '');
     actions.append(
+      button('admin.test', '', () => testGame(game)),
+      button(game.featured === 1 ? 'admin.unfeature' : 'admin.feature', '', () =>
+        adminAction(() => API.adminSetFeatured(adminKey, game.id, game.featured === 1 ? 0 : 1))),
+      button('admin.edit', '', () => editGame(game, el)),
       button(isHidden ? 'admin.restore' : 'admin.hide', 'primary', () =>
         adminAction(() => API.adminSetStatus(adminKey, game.id, isHidden ? 'active' : 'hidden'))),
       button('admin.delete', 'danger', () => {
@@ -499,10 +627,32 @@ start();`);
     return el;
   }
 
+  let adminGames = [];
+  const DB_LIMIT_MB = 500;
+  const ADMIN_FILTERS = {
+    all: () => true,
+    active: (g) => g.status === 'active',
+    hidden: (g) => g.status !== 'active',
+    reported: (g) => g.reports > 0
+  };
+
+  function renderAdmin() {
+    const mb = (adminGames.reduce((sum, g) => sum + g.size_bytes, 0) / 1e6).toFixed(2);
+    $('#admin-stats').replaceChildren(...[
+      ['admin.total', adminGames.length],
+      ['admin.hiddenCount', adminGames.filter(ADMIN_FILTERS.hidden).length],
+      ['admin.size', `${mb} / ${DB_LIMIT_MB} MB`]
+    ].map(([key, value]) => textEl('p', '', `${t(key)}: ${value}`)));
+    const games = adminGames.filter(ADMIN_FILTERS[$('#admin-filter').value]);
+    const empty = adminGames.length ? 'filter.empty' : 'admin.empty';
+    $('#admin-list').replaceChildren(...(games.length ? games.map(adminCard) : [textEl('p', '', t(empty))]));
+  }
+
   async function loadAdmin() {
-    const games = await API.adminList(adminKey);
+    adminGames = await API.adminList(adminKey);
     $('#admin-form').hidden = true;
-    $('#admin-list').replaceChildren(...(games.length ? games.map(adminCard) : [textEl('p', '', t('admin.empty'))]));
+    $('#admin-panel').hidden = false;
+    renderAdmin();
   }
 
   async function adminAction(action) {
@@ -578,6 +728,10 @@ start();`);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').hidden) closeGame(); });
   $('#upload-form').addEventListener('submit', submitUpload);
   $('#admin-form').addEventListener('submit', submitAdmin);
+  $('#f-search').addEventListener('input', renderCatalog);
+  $('#f-category').addEventListener('change', renderCatalog);
+  $('#f-sort').addEventListener('change', renderCatalog);
+  $('#admin-filter').addEventListener('change', renderAdmin);
   $('.top h1').addEventListener('click', onLogoClick);
   if (new URLSearchParams(location.search).get('admin') === '1') revealAdmin();
   window.addEventListener('online', () => { if (!$('#tab-upload').hidden) loadTurnstile(); });
