@@ -10,6 +10,9 @@ const DB = (() => {
         if (!req.result.objectStoreNames.contains(CONFIG.STORE)) {
           req.result.createObjectStore(CONFIG.STORE, { keyPath: 'id' });
         }
+        if (!req.result.objectStoreNames.contains(CONFIG.SAVE_STORE)) {
+          req.result.createObjectStore(CONFIG.SAVE_STORE, { keyPath: 'id' });
+        }
       };
       req.onsuccess = () => {
         req.result.onversionchange = () => { req.result.close(); dbPromise = null; };
@@ -20,11 +23,11 @@ const DB = (() => {
     return dbPromise;
   }
 
-  async function run(mode, action) {
+  async function run(mode, action, name = CONFIG.STORE) {
     const db = await open();
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(CONFIG.STORE, mode);
-      const req = action(tx.objectStore(CONFIG.STORE));
+      const tx = db.transaction(name, mode);
+      const req = action(tx.objectStore(name));
       tx.oncomplete = () => resolve(req.result);
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
@@ -34,6 +37,11 @@ const DB = (() => {
   return {
     saveGame: (game) => run('readwrite', (store) => store.put(game)),
     getAllGames: () => run('readonly', (store) => store.getAll()),
-    deleteGame: (id) => run('readwrite', (store) => store.delete(id))
+    deleteGame: (id) => run('readwrite', (store) => store.delete(id)),
+    getSave: async (id) => {
+      const row = await run('readonly', (store) => store.get(id), CONFIG.SAVE_STORE);
+      return row ? row.data : null;
+    },
+    putSave: (id, data) => run('readwrite', (store) => store.put({ id, data }), CONFIG.SAVE_STORE)
   };
 })();

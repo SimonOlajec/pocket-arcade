@@ -1,5 +1,5 @@
 // Po každej zmene súborov zvýš verziu.
-const CACHE = 'pocket-arcade-v6';
+const CACHE = 'pocket-arcade-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './js/i18n.js',
   './js/db.js',
   './js/api.js',
+  './js/sdk.js',
   './js/app.js',
   './manifest.json',
   './icon.svg'

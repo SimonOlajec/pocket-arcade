@@ -82,7 +82,21 @@ const I18N = {
     'admin.restore': 'Obnoviť',
     'admin.hide': 'Skryť',
     'admin.delete': 'Natrvalo zmazať',
-    'admin.confirmDelete': 'Natrvalo zmazať? Toto sa nedá vrátiť. Hra:'
+    'admin.confirmDelete': 'Natrvalo zmazať? Toto sa nedá vrátiť. Hra:',
+    'guide.title': 'Návod pre tvorcov & SDK',
+    'guide.file': 'Celá hra je 1 HTML súbor do 1,9 MB (štýly, skripty, obrázky aj zvuky priamo v ňom).',
+    'guide.offline': 'Internet je zakázaný: žiadne externé skripty, písma, obrázky ani sieťové požiadavky.',
+    'guide.limits': 'Obrázky a zvuky vkladaj ako data: alebo blob:. Nefunguje eval, Web Worker ani vlastné súbory písiem.',
+    'guide.multi': 'Lokálny multiplayer: rozdelená obrazovka na jednom zariadení alebo WebRTC cez Wi-Fi/hotspot (kódy si hráči vymenia ručne, kamera v hre nie je dostupná).',
+    'guide.sdk': 'PocketArcade.onReady(info => …) ti dá info.theme (dark/light), info.lang (sk) a info.data (uložený postup alebo null).',
+    'guide.save': 'PocketArcade.save(dáta) uloží postup (JSON, max. 100 000 znakov). Ukladaj priebežne, nie až pri zatvorení.',
+    'guide.copy': 'Skopírovať štartovaciu šablónu hry',
+    'guide.copied': 'Šablóna je skopírovaná.',
+    'guide.copyFail': 'Kopírovanie zlyhalo. Skopíruj šablónu z políčka ručne.',
+    'msg.saveFail': 'Postup v hre sa nepodarilo uložiť.',
+    'template.title': 'Moja hra',
+    'template.score': 'Skóre',
+    'template.add': '+1 bod'
   }
 };
 

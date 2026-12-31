@@ -70,13 +70,19 @@ main { padding-block: 16px 32px; }
 .card-actions .primary { flex-basis: 100%; }
 
 .status {
-  position: fixed; z-index: 10; left: 16px; right: 16px; bottom: 16px; max-width: 480px; margin: 0 auto; padding: 8px 16px;
+  position: fixed; z-index: 30; left: 16px; right: 16px; bottom: 16px; max-width: 480px; margin: 0 auto; padding: 8px 16px;
   background: var(--panel); border: 2px solid var(--accent); border-radius: var(--r); box-shadow: 4px 4px 0 var(--shadow);
 }
 .status.ok { border-color: var(--ok); }
 
 .install { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-top: 24px; padding: 16px; background: var(--panel); border: 2px solid var(--accent); border-radius: var(--r); font-size: 14px; }
 
+.card.guide { display: block; max-width: 480px; margin: 0 auto 16px; }
+.guide summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+.guide summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.guide ul { margin: 16px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; overflow-wrap: anywhere; }
+.guide .btn { width: 100%; }
+.guide textarea { margin-top: 16px; }
 #upload-form { max-width: 480px; margin: 0 auto; gap: 16px; }
 #admin-form { width: 100%; max-width: 480px; margin: 0 auto 16px; gap: 16px; }
 .turnstile:empty { display: none; }

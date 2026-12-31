@@ -3,7 +3,9 @@ window.CONFIG = Object.freeze({
   TURNSTILE_SITE_KEY: '0x4AAAAAAHJcZ3DITmllZer1',
   MAX_GAME_BYTES: 1900000,
   DB_NAME: 'pocket-arcade',
-  DB_VERSION: 1,
+  DB_VERSION: 2,
   STORE: 'games',
+  SAVE_STORE: 'saves',
+  MAX_SAVE_CHARS: 100000,
   DEFAULT_LANG: 'sk'
 });

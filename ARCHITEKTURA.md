@@ -20,6 +20,7 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - `js/api.js` – komunikácia s Cloudflare Workerom 
 - `worker/worker.js` – API pre Cloudflare Worker (D1 binding `DB`, tabuľka `games`); nasadzuje sa ručne v Cloudflare
 - `icon.svg` – pixelová ikona PWA
+- `js/sdk.js` – bezpečnostný obal hier (CSP v iframe), SDK mostík `window.PocketArcade` (`PA_INIT` / `PA_SAVE`) a štartovacia šablóna
 - `js/app.js` – hlavná aplikačná logika
 - `manifest.json` & `sw.js` – inštalácia na plochu a offline chod rozhrania
 
@@ -39,6 +40,8 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - [x] Krok 3.5 (kód): Turnstile, kontrola kódu hry vo Workeri, tlačidlo ⚑ Nahlásiť (3 nahlásenia = skrytá), Admin panel, `CACHE` v6 (skontrolované čítaním, nespustené)
 - [ ] V Cloudflare nastaviť secrety `TURNSTILE_SECRET` a `ADMIN_KEY`, povoliť vo widgete doménu `simonolajec.github.io` a nasadiť Worker
 - [ ] Test Kroku 3.5
-- [ ] Zvážiť: CSP v iframe hry (spoľahlivé blokovanie internetu) a limit nahlásení na serveri
+- [x] Krok 3.6 (kód): CSP v iframe hry, `frame-src` v `index.html` proti presmerovaniu, SDK mostík, ukladanie postupu (IndexedDB verzia 2, nový store `saves`), návod a šablóna, `CACHE` v7 (skontrolované čítaním, nespustené)
+- [ ] Test Kroku 3.6
+- [ ] Zvážiť: limit nahlásení na serveri; WebRTC (STUN) CSP neblokuje
 - [ ] Dizajn podľa ukážky: hlavička, hero s pixel automatom, číslované záložky, veľké karty (zatiaľ len svetlá paleta)
 - [ ] Krok 4: Pridanie prvých hier (OpenFront klon, 2D Brawl Stars cez WebRTC)

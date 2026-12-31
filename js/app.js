@@ -22,8 +22,11 @@ input{width:120px;text-align:center}
 <button id="hit">${t('clicker.hit')}</button>
 <button id="reset">${t('clicker.reset')}</button>`,
       `let n=0;const s=document.getElementById('s');
-document.getElementById('hit').onclick=()=>{s.textContent=++n};
-document.getElementById('reset').onclick=()=>{s.textContent=n=0};`);
+const put=v=>{s.textContent=n=v};
+const keep=()=>PocketArcade.save({score:n});
+document.getElementById('hit').onclick=()=>{put(n+1);keep()};
+document.getElementById('reset').onclick=()=>{put(0);keep()};
+PocketArcade.onReady(i=>put((i.data&&i.data.score)||0));`);
   }
 
   function guessGame() {
@@ -100,7 +103,7 @@ start();`);
     const el = $('#status');
     el.textContent = detail ? `${t(key)} ${detail}` : t(key);
     // tyrkysová iba pre pozitívne stavy
-    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'msg.reported', 'upload.done', 'admin.done'].includes(key));
+    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'msg.reported', 'upload.done', 'admin.done', 'guide.copied'].includes(key));
     el.hidden = false;
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => { el.hidden = true; }, detail ? 10000 : 4000);
@@ -146,20 +149,80 @@ start();`);
     return el;
   }
 
-  function play(game, html) {
+  let session = null; // práve otvorená hra: { id, data }
+
+  // Každé spustenie dostane nový iframe, takže správy starej hry sa nepripíšu novej.
+  function replaceFrame(setup) {
+    const old = $('#game-frame');
+    const frame = old.cloneNode(false);
+    frame.removeAttribute('srcdoc');
+    if (setup) setup(frame);
+    old.replaceWith(frame);
+  }
+
+  async function play(game, html) {
+    let data = null;
+    try {
+      data = await DB.getSave(game.id);
+    } catch (err) {
+      console.error(err);
+      showStatus('msg.dbError');
+    }
+    const current = { id: game.id, data };
+    session = current;
     $('#modal-title').textContent = game.title || t(game.titleKey);
     $('meta[name="theme-color"]').content = '#0d0f12';
-    $('#game-frame').srcdoc = html;
+    replaceFrame((frame) => {
+      frame.addEventListener('load', () => {
+        if (session !== current) return;
+        const theme = document.documentElement.dataset.theme;
+        frame.contentWindow.postMessage({ type: 'PA_INIT', theme, lang: currentLang, data: current.data }, '*');
+      });
+      frame.srcdoc = SDK.wrap(html);
+    });
     $('#modal').hidden = false;
     document.body.classList.add('no-scroll');
     $('#btn-close').focus();
   }
 
   function closeGame() {
+    session = null;
     $('#modal').hidden = true;
-    $('#game-frame').srcdoc = '';
+    replaceFrame();
     document.body.classList.remove('no-scroll');
     applyTheme(document.documentElement.dataset.theme);
+  }
+
+  // Ukladanie z hry. Prijíma sa iba od práve otvoreného iframe a pod ID tejto hry.
+  async function onGameMessage(event) {
+    if (!session || event.source !== $('#game-frame').contentWindow) return;
+    if (!event.data || event.data.type !== 'PA_SAVE') return;
+    const game = session;
+    try {
+      const text = JSON.stringify(event.data.data);
+      if (text === undefined || text.length > CONFIG.MAX_SAVE_CHARS) return showStatus('msg.saveFail');
+      game.data = JSON.parse(text);
+      await DB.putSave(game.id, game.data);
+    } catch (err) {
+      console.error(err);
+      showStatus('msg.saveFail');
+    }
+  }
+
+  async function copyTemplate() {
+    const code = SDK.template();
+    try {
+      await navigator.clipboard.writeText(code);
+      showStatus('guide.copied');
+    } catch (err) {
+      console.error(err);
+      // Záloha: šablóna sa zobrazí a označí na ručné skopírovanie.
+      const box = $('#template-code');
+      box.value = code;
+      box.hidden = false;
+      box.select();
+      showStatus('guide.copyFail');
+    }
   }
 
   // Vstavaná hra sa vygeneruje, online hra sa stiahne z databázy.
@@ -167,7 +230,7 @@ start();`);
 
   async function playFromCatalog(game) {
     try {
-      play(game, await getHtml(game));
+      await play(game, await getHtml(game));
     } catch (err) {
       console.error(err);
       showStatus('msg.apiError');
@@ -510,6 +573,8 @@ start();`);
   $('#btn-install').addEventListener('click', installApp);
   document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   $('#btn-close').addEventListener('click', closeGame);
+  window.addEventListener('message', onGameMessage);
+  $('#btn-template').addEventListener('click', copyTemplate);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').hidden) closeGame(); });
   $('#upload-form').addEventListener('submit', submitUpload);
   $('#admin-form').addEventListener('submit', submitAdmin);
