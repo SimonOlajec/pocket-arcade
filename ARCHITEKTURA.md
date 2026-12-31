@@ -10,7 +10,7 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - **Špeciálne funkcie hier:** Lokálny multiplayer bez internetu (Split-screen alebo WebRTC cez Wi-Fi Hotspot + QR kód).
 
 ## Štruktúra súborov
-- `index.html` – hlavné rozhranie (záložky: Katalóg online, Moje offline hry, Nahrať hru) + fullscreen `<iframe sandbox="allow-scripts">`
+- `index.html` – hlavné rozhranie (záložky: Katalóg online, Moje offline hry, Nahrať hru, skrytá Admin cez `?admin=1` alebo 5× klik na logo) + fullscreen `<iframe sandbox="allow-scripts">`
 - `css/style.css` – retro-arcade dizajn podľa `DIZAJN.md` (tmavý aj svetlý režim); mobil: spodná lišta, 1 stĺpec, bez Hero; od 768 px 2 stĺpce a Hero; od 1024 px 3 stĺpce
 - `DIZAJN.md` – dizajnový manuál
 - `icon-192.png`, `icon-512.png` – PNG ikony, generuje ich `make-icons.js` (`node make-icons.js`)
@@ -36,6 +36,9 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - [ ] Test Kroku 2.6 a inštalácie v Chrome na mobile
 - [x] Krok 3 (kód): `js/api.js`, `worker/worker.js`, online katalóg, nahrávanie hier, tmavá lišta pri hraní, `CACHE` v5, stĺpce tabuľky `games` zosúladené (skontrolované čítaním)
 - [ ] Nasadiť `worker/worker.js` v Cloudflare a otestovať nahratie hry
-- [ ] Ochrana nahrávania (Turnstile)
+- [x] Krok 3.5 (kód): Turnstile, kontrola kódu hry vo Workeri, tlačidlo ⚑ Nahlásiť (3 nahlásenia = skrytá), Admin panel, `CACHE` v6 (skontrolované čítaním, nespustené)
+- [ ] V Cloudflare nastaviť secrety `TURNSTILE_SECRET` a `ADMIN_KEY`, povoliť vo widgete doménu `simonolajec.github.io` a nasadiť Worker
+- [ ] Test Kroku 3.5
+- [ ] Zvážiť: CSP v iframe hry (spoľahlivé blokovanie internetu) a limit nahlásení na serveri
 - [ ] Dizajn podľa ukážky: hlavička, hero s pixel automatom, číslované záložky, veľké karty (zatiaľ len svetlá paleta)
 - [ ] Krok 4: Pridanie prvých hier (OpenFront klon, 2D Brawl Stars cez WebRTC)

@@ -61,7 +61,28 @@ const I18N = {
     'guess.lower': 'Menej!',
     'guess.win': 'Trafil si! Počet pokusov:',
     'guess.invalid': 'Zadaj celé číslo od 1 do 100.',
-    'guess.again': 'Nová hra'
+    'guess.again': 'Nová hra',
+    'tab.admin': 'Admin',
+    'upload.captcha': 'Potvrď overenie proti robotom a skús to znova.',
+    'upload.captchaOffline': 'Overenie proti robotom sa nenačítalo. Nahrávanie vyžaduje internet.',
+    'upload.blocked': 'Hra bola odmietnutá, kód obsahuje zakázaný prvok:',
+    'game.report': 'Nahlásiť',
+    'game.confirmReport': 'Nahlásiť túto hru ako nevhodnú alebo škodlivú?',
+    'msg.reported': 'Ďakujeme, hra bola nahlásená.',
+    'msg.reportFail': 'Hru sa nepodarilo nahlásiť. Skús to znova.',
+    'admin.key': 'Tajné heslo',
+    'admin.login': 'Prihlásiť',
+    'admin.badKey': 'Nesprávne heslo.',
+    'admin.fail': 'Akcia správcu zlyhala. Skontroluj pripojenie.',
+    'admin.done': 'Zmena je uložená.',
+    'admin.empty': 'V databáze nie sú žiadne hry.',
+    'admin.active': 'Aktívna',
+    'admin.hidden': 'Skrytá',
+    'admin.reports': 'Nahlásenia',
+    'admin.restore': 'Obnoviť',
+    'admin.hide': 'Skryť',
+    'admin.delete': 'Natrvalo zmazať',
+    'admin.confirmDelete': 'Natrvalo zmazať? Toto sa nedá vrátiť. Hra:'
   }
 };
 

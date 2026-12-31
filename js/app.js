@@ -96,14 +96,14 @@ start();`);
   }
 
   let statusTimer;
-  function showStatus(key) {
+  function showStatus(key, detail) {
     const el = $('#status');
-    el.textContent = t(key);
+    el.textContent = detail ? `${t(key)} ${detail}` : t(key);
     // tyrkysová iba pre pozitívne stavy
-    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'upload.done'].includes(key));
+    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'msg.reported', 'upload.done', 'admin.done'].includes(key));
     el.hidden = false;
     clearTimeout(statusTimer);
-    statusTimer = setTimeout(() => { el.hidden = true; }, 4000);
+    statusTimer = setTimeout(() => { el.hidden = true; }, detail ? 10000 : 4000);
   }
 
   function button(key, cls, onClick) {
@@ -220,6 +220,49 @@ start();`);
     }
   }
 
+  // Zapamätané nahlásenia: z jedného prehliadača sa hra nahlási iba raz.
+  const REPORTED_KEY = 'pocket-arcade-reported';
+  function getReported() {
+    try {
+      const list = JSON.parse(localStorage.getItem(REPORTED_KEY));
+      return Array.isArray(list) ? list : [];
+    } catch (err) {
+      console.error(err);
+      return [];
+    }
+  }
+
+  async function report(game, btn) {
+    if (!confirm(t('game.confirmReport'))) return;
+    btn.disabled = true;
+    try {
+      const result = await API.reportGame(game.remoteId);
+      try {
+        localStorage.setItem(REPORTED_KEY, JSON.stringify([...getReported(), game.id]));
+      } catch (err) {
+        console.error(err);
+      }
+      if (result.status === 'hidden') await loadCatalog();
+      showStatus('msg.reported');
+    } catch (err) {
+      console.error(err);
+      btn.disabled = false;
+      showStatus('msg.reportFail');
+    }
+  }
+
+  function flagButton(game) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn flag';
+    b.textContent = '⚑';
+    b.title = t('game.report');
+    b.setAttribute('aria-label', t('game.report'));
+    b.disabled = getReported().includes(game.id);
+    b.addEventListener('click', () => report(game, b));
+    return b;
+  }
+
   async function render() {
     let saved = [];
     try {
@@ -234,7 +277,10 @@ start();`);
       const have = ids.has(game.id);
       const dl = button(have ? 'game.downloaded' : 'game.download', '', () => save(game, 'msg.saved'));
       dl.disabled = have;
-      return card(game, [button('game.play', 'primary', () => playFromCatalog(game)), dl], have);
+      const el = card(game, [button('game.play', 'primary', () => playFromCatalog(game)), dl], have);
+      // Nahlásiť sa dajú iba online hry, vstavané ukážky nie sú v databáze.
+      if (game.remoteId) el.querySelector('.cat').append(flagButton(game));
+      return el;
     }));
 
     const offline = saved.map((game) => {
@@ -258,6 +304,44 @@ start();`);
   function showTab(name) {
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
     document.querySelectorAll('.panel').forEach((p) => { p.hidden = p.id !== `tab-${name}`; });
+    if (name === 'upload') loadTurnstile();
+  }
+
+  // Turnstile sa načíta až v záložke Nahrať, takže offline nič neblokuje.
+  let turnstileWidget = null;
+  let turnstileLoading = false;
+
+  function renderTurnstile() {
+    if (turnstileWidget !== null || !window.turnstile) return;
+    turnstileWidget = window.turnstile.render('#turnstile-box', {
+      sitekey: CONFIG.TURNSTILE_SITE_KEY,
+      theme: document.documentElement.dataset.theme,
+      size: window.innerWidth < 380 ? 'compact' : 'flexible'
+    });
+  }
+
+  function loadTurnstile() {
+    if (window.turnstile) return renderTurnstile();
+    if (turnstileLoading) return;
+    if (!navigator.onLine) {
+      $('#turnstile-note').hidden = false;
+      return;
+    }
+    turnstileLoading = true;
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.onload = () => {
+      turnstileLoading = false;
+      $('#turnstile-note').hidden = true;
+      renderTurnstile();
+    };
+    script.onerror = () => {
+      turnstileLoading = false;
+      script.remove();
+      $('#turnstile-note').hidden = false;
+    };
+    document.head.append(script);
   }
 
   // Vybraný súbor má prednosť pred vloženým kódom.
@@ -269,16 +353,24 @@ start();`);
     if (![title, description, author].every((field) => field.value.trim())) return showStatus('upload.missing');
     if (picked && !/\.html?$/i.test(picked.name)) return showStatus('upload.badType');
     if (picked && picked.size > CONFIG.MAX_GAME_BYTES) return showStatus('upload.tooBig');
-    const submit = form.querySelector('button');
+    const token = turnstileWidget !== null ? window.turnstile.getResponse(turnstileWidget) : '';
+    if (!token) {
+      loadTurnstile();
+      return showStatus('upload.captcha');
+    }
+    const submit = form.querySelector('button.primary');
     submit.disabled = true;
+    let sent = false;
     try {
       const html = picked ? await picked.text() : code.value;
       if (!html.trim()) return showStatus('upload.noCode');
       if (new Blob([html]).size > CONFIG.MAX_GAME_BYTES) return showStatus('upload.tooBig');
       showStatus('upload.sending');
+      sent = true;
       await API.uploadGame({
         title: title.value.trim(), description: description.value.trim(),
-        category: category.value, author: author.value.trim(), html_code: html
+        category: category.value, author: author.value.trim(), html_code: html,
+        turnstile_token: token
       });
       form.reset();
       showTab('catalog');
@@ -286,7 +378,96 @@ start();`);
       showStatus('upload.done');
     } catch (err) {
       console.error(err);
-      showStatus(err.message === 'too_big' ? 'upload.tooBig' : 'upload.fail');
+      const messages = { too_big: 'upload.tooBig', blocked: 'upload.blocked', captcha: 'upload.captcha' };
+      showStatus(messages[err.message] || 'upload.fail', err.detail);
+    } finally {
+      submit.disabled = false;
+      // Token platí iba raz, po odoslaní treba nový.
+      if (sent) window.turnstile.reset(turnstileWidget);
+    }
+  }
+
+  // ---- Správa obsahu (Admin) ----
+  let adminKey = ''; // drží sa iba v pamäti, po obnovení stránky treba zadať znova
+  let logoClicks = 0;
+  let logoTimer;
+
+  function revealAdmin() {
+    $('#tab-btn-admin').hidden = false;
+  }
+
+  function onLogoClick() {
+    clearTimeout(logoTimer);
+    logoTimer = setTimeout(() => { logoClicks = 0; }, 1500);
+    if (++logoClicks >= 5) {
+      logoClicks = 0;
+      revealAdmin();
+    }
+  }
+
+  function adminError(err) {
+    console.error(err);
+    if (err.message !== 'unauthorized') return showStatus('admin.fail');
+    adminKey = '';
+    $('#admin-form').hidden = false;
+    $('#admin-list').replaceChildren();
+    showStatus('admin.badKey');
+  }
+
+  function adminCard(game) {
+    const isHidden = game.status !== 'active';
+    const el = textEl('article', isHidden ? 'card off' : 'card', '');
+    const actions = textEl('div', 'card-actions', '');
+    actions.append(
+      button(isHidden ? 'admin.restore' : 'admin.hide', 'primary', () =>
+        adminAction(() => API.adminSetStatus(adminKey, game.id, isHidden ? 'active' : 'hidden'))),
+      button('admin.delete', 'danger', () => {
+        if (confirm(`${t('admin.confirmDelete')} ${game.title}`)) {
+          adminAction(() => API.adminDelete(adminKey, game.id));
+        }
+      })
+    );
+    el.append(
+      textEl('h2', '', game.title),
+      textEl('p', 'desc', game.description),
+      textEl('p', 'cat', `#${game.id} · ${game.author} · ${t(isHidden ? 'admin.hidden' : 'admin.active')} · ${t('admin.reports')}: ${game.reports}`),
+      actions
+    );
+    return el;
+  }
+
+  async function loadAdmin() {
+    const games = await API.adminList(adminKey);
+    $('#admin-form').hidden = true;
+    $('#admin-list').replaceChildren(...(games.length ? games.map(adminCard) : [textEl('p', '', t('admin.empty'))]));
+  }
+
+  async function adminAction(action) {
+    const buttons = $('#admin-list').querySelectorAll('button');
+    buttons.forEach((b) => { b.disabled = true; });
+    try {
+      await action();
+      await loadAdmin();
+      await loadCatalog();
+      showStatus('admin.done');
+    } catch (err) {
+      adminError(err);
+    } finally {
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  async function submitAdmin(event) {
+    event.preventDefault();
+    const form = event.target;
+    const submit = form.querySelector('button');
+    adminKey = form.elements.key.value;
+    submit.disabled = true;
+    try {
+      await loadAdmin();
+      form.reset();
+    } catch (err) {
+      adminError(err);
     } finally {
       submit.disabled = false;
     }
@@ -331,6 +512,10 @@ start();`);
   $('#btn-close').addEventListener('click', closeGame);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').hidden) closeGame(); });
   $('#upload-form').addEventListener('submit', submitUpload);
+  $('#admin-form').addEventListener('submit', submitAdmin);
+  $('.top h1').addEventListener('click', onLogoClick);
+  if (new URLSearchParams(location.search).get('admin') === '1') revealAdmin();
+  window.addEventListener('online', () => { if (!$('#tab-upload').hidden) loadTurnstile(); });
   $('#btn-update').addEventListener('click', forceUpdate);
   window.addEventListener('online', loadCatalog);
   render().then(loadCatalog);

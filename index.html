@@ -30,6 +30,7 @@
     <button class="btn tab active" data-tab="catalog" data-i18n="tab.catalog">Katalóg</button>
     <button class="btn tab" data-tab="offline" data-i18n="tab.offline">Offline hry</button>
     <button class="btn tab" data-tab="upload" data-i18n="tab.upload">Nahrať</button>
+    <button id="tab-btn-admin" class="btn tab" data-tab="admin" data-i18n="tab.admin" hidden>Admin</button>
   </nav>
 
   <main>
@@ -60,8 +61,18 @@
           <input name="file" type="file" accept=".html,.htm,text/html"></label>
         <label><span data-i18n="upload.code">Alebo vlož HTML kód</span>
           <textarea name="code" rows="6" spellcheck="false"></textarea></label>
+        <div id="turnstile-box" class="turnstile"></div>
+        <p id="turnstile-note" class="note" data-i18n="upload.captchaOffline" hidden></p>
         <button class="btn primary" data-i18n="upload.submit">Nahrať hru</button>
       </form>
+    </section>
+    <section id="tab-admin" class="panel" hidden>
+      <form id="admin-form" class="card">
+        <label><span data-i18n="admin.key">Tajné heslo</span>
+          <input name="key" type="password" autocomplete="current-password" required></label>
+        <button class="btn primary" data-i18n="admin.login">Prihlásiť</button>
+      </form>
+      <div id="admin-list" class="grid"></div>
     </section>
 
     <div id="install-banner" class="install" hidden>

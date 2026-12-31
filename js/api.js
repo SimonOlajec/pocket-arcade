@@ -3,8 +3,19 @@ const API = (() => {
   async function request(path, options) {
     const response = await fetch(CONFIG.API_URL + path, options);
     const data = await response.json().catch(() => null);
-    if (!response.ok || !data) throw new Error((data && data.error) || 'server');
+    if (!response.ok || !data) {
+      const error = new Error((data && data.error) || 'server');
+      error.detail = data && data.detail;
+      throw error;
+    }
     return data;
+  }
+
+  // Heslo sa kóduje, aby v hlavičke fungovala aj diakritika.
+  function admin(key, path, method = 'GET', body) {
+    const headers = { 'X-Admin-Key': encodeURIComponent(key) };
+    if (body) headers['Content-Type'] = 'application/json';
+    return request(`/api/admin/games${path}`, { method, headers, body: body && JSON.stringify(body) });
   }
 
   return {
@@ -14,6 +25,10 @@ const API = (() => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(game)
-    })
+    }),
+    reportGame: (id) => request(`/api/games/${encodeURIComponent(id)}/report`, { method: 'POST' }),
+    adminList: async (key) => (await admin(key, '')).games,
+    adminSetStatus: (key, id, status) => admin(key, `/${encodeURIComponent(id)}/status`, 'POST', { status }),
+    adminDelete: (key, id) => admin(key, `/${encodeURIComponent(id)}`, 'DELETE')
   };
 })();

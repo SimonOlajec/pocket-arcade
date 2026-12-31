@@ -19,7 +19,7 @@ body {
 }
 body.no-scroll { overflow: hidden; overscroll-behavior: none; }
 h1, h2, p { margin: 0; }
-h1 { font: 12px/1.5 var(--pixel); color: var(--accent); white-space: nowrap; }
+h1 { font: 12px/1.5 var(--pixel); color: var(--accent); white-space: nowrap; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 
 .top, .tabs, main, .offline-strip { width: 100%; max-width: 1200px; margin: 0 auto; padding: 8px 16px; }
 .top { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding-block: 16px; border-bottom: 2px solid var(--line); }
@@ -39,7 +39,7 @@ h1 { font: 12px/1.5 var(--pixel); color: var(--accent); white-space: nowrap; }
 .primary, .tab.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .danger { color: var(--accent); border-color: var(--accent); }
 
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 16px; }
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding-top: 16px; }
 main { padding-block: 16px 32px; }
 
 .hero { display: none; }
@@ -60,7 +60,11 @@ main { padding-block: 16px 32px; }
 .card.saved { border-color: var(--ok); }
 .card h2 { font-size: 20px; line-height: 1.3; }
 .desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: 14px; }
-.cat { color: var(--muted); font-size: 13px; }
+.cat { display: flex; gap: 8px; align-items: center; justify-content: space-between; color: var(--muted); font-size: 13px; }
+.btn.flag { flex: none; width: 40px; padding: 0; background: transparent; border-color: transparent; color: var(--muted); font-size: 18px; box-shadow: none; }
+.btn.flag:hover:not(:disabled), .btn.flag:active:not(:disabled) { color: var(--accent); box-shadow: none; }
+.btn.flag:disabled { border-color: transparent; opacity: .5; }
+.card.off { border-color: var(--accent); border-style: dashed; }
 .card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
 .card-actions .btn { flex: 1 1 40%; }
 .card-actions .primary { flex-basis: 100%; }
@@ -74,6 +78,8 @@ main { padding-block: 16px 32px; }
 .install { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-top: 24px; padding: 16px; background: var(--panel); border: 2px solid var(--accent); border-radius: var(--r); font-size: 14px; }
 
 #upload-form { max-width: 480px; margin: 0 auto; gap: 16px; }
+#admin-form { width: 100%; max-width: 480px; margin: 0 auto 16px; gap: 16px; }
+.turnstile:empty { display: none; }
 .note { color: var(--muted); }
 label { display: flex; flex-direction: column; gap: 8px; }
 input, select, textarea { width: 100%; min-height: 40px; padding: 8px; font-size: 16px; background: var(--bg); color: var(--text); border: 2px solid var(--line); border-radius: var(--r); }
