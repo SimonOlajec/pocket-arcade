@@ -27,6 +27,11 @@ const API = (() => {
       body: JSON.stringify(game)
     }),
     reportGame: (id) => request(`/api/games/${encodeURIComponent(id)}/report`, { method: 'POST' }),
+    rateGame: (id, stars) => request(`/api/games/${encodeURIComponent(id)}/rate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stars })
+    }),
     likeGame: (id) => request(`/api/games/${encodeURIComponent(id)}/like`, { method: 'POST' }),
     playGame: (id) => request(`/api/games/${encodeURIComponent(id)}/play`, { method: 'POST' }),
     adminGetGame: (key, id) => admin(key, `/${encodeURIComponent(id)}`),

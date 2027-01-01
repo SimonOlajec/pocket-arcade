@@ -47,4 +47,10 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - [ ] Zvážiť: limit lajkov a hraní na serveri (teraz sa dajú umelo navýšiť)
 - [ ] Zvážiť: limit nahlásení na serveri; WebRTC (STUN) CSP neblokuje
 - [ ] Dizajn podľa ukážky: hlavička, hero s pixel automatom, číslované záložky, veľké karty (zatiaľ len svetlá paleta)
+- [x] Krok D1 (kód): hodnotenie 1–5 ★, celá obrazovka, hry do 10 MB cez `game_chunks`, `CACHE` v9 (skontrolované čítaním, nespustené)
+- [x] Overené stĺpce `game_chunks` (premenovaný stĺpec na `data`)
+- [ ] Nasadiť Worker a otestovať Krok D1
+- [x] Krok D2a (kód): QR modul `PA_QR_SHOW` / `PA_QR_SCAN` / `PA_QR_RESULT` v `app.js`, `CACHE` v10
+- [ ] Stiahnuť `js/vendor/qrcode.js` (qrcode-generator 1.4.4) a `js/vendor/jsQR.js` (jsqr 1.4.0), potom otestovať QR na mobile
+- [ ] Krok D2b: správa offline pamäte a balíčkov, návod k QR a WebRTC
 - [ ] Krok 4: Pridanie prvých hier (OpenFront klon, 2D Brawl Stars cez WebRTC)

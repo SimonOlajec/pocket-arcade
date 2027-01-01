@@ -104,7 +104,7 @@ start();`);
     const el = $('#status');
     el.textContent = detail ? `${t(key)} ${detail}` : t(key);
     // tyrkysová iba pre pozitívne stavy
-    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'msg.reported', 'upload.done', 'admin.done', 'guide.copied'].includes(key));
+    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'msg.reported', 'upload.done', 'admin.done', 'guide.copied', 'msg.rated'].includes(key));
     el.hidden = false;
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => { el.hidden = true; }, detail ? 10000 : 4000);
@@ -189,16 +189,153 @@ start();`);
 
   function closeGame() {
     session = null;
+    closeQr();
+    if (document.fullscreenElement) document.exitFullscreen().catch((err) => console.error(err));
     $('#modal').hidden = true;
     replaceFrame();
     document.body.classList.remove('no-scroll');
     applyTheme(document.documentElement.dataset.theme);
   }
 
+  // ---- QR služba pre hry ----
+  let qrRun = 0; // zmení sa pri každom zavretí, staré skenovanie sa tým zruší
+  let qrSession = null;
+  let qrStream = null;
+  let qrIsScan = false;
+  const qrNote = (key) => { $('#qr-note').textContent = key ? t(key) : ''; };
+
+  function stopCamera() {
+    if (qrStream) qrStream.getTracks().forEach((track) => track.stop());
+    qrStream = null;
+    $('#qr-video').srcObject = null;
+    $('#qr-video').hidden = true;
+  }
+
+  function closeQr() {
+    qrRun++;
+    qrSession = null;
+    stopCamera();
+    $('#qr-box').hidden = true;
+  }
+
+  function openQr(msg) {
+    closeQr();
+    qrIsScan = msg.type === 'PA_QR_SCAN';
+    qrSession = session;
+    const area = $('#qr-text');
+    $('#qr-title').textContent = qrIsScan ? t('qr.scanTitle') : String(msg.title || t('qr.title')).slice(0, 60);
+    area.value = qrIsScan ? '' : String(msg.text ?? '');
+    area.readOnly = !qrIsScan;
+    $('#qr-action').textContent = t(qrIsScan ? 'qr.send' : 'qr.share');
+    $('#qr-canvas').hidden = true;
+    qrNote('');
+    $('#qr-box').hidden = false;
+    $('#qr-close').focus();
+    if (qrIsScan) startScan(qrRun);
+    else drawQr(area.value);
+  }
+
+  function drawQr(text) {
+    if (!window.qrcode) return qrNote('qr.noLib');
+    window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8'];
+    let qr = null;
+    // Dlhšie texty sa zmestia iba s nižšou korekciou chýb (L).
+    for (const level of ['M', 'L']) {
+      try {
+        const next = window.qrcode(0, level);
+        next.addData(text);
+        next.make();
+        qr = next;
+        break;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    if (!text || !qr) return qrNote('qr.badText');
+    const canvas = $('#qr-canvas');
+    const count = qr.getModuleCount();
+    const cell = 6;
+    canvas.width = canvas.height = (count + 8) * cell; // 4 moduly biely okraj
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#000';
+    for (let row = 0; row < count; row++) {
+      for (let col = 0; col < count; col++) {
+        if (qr.isDark(row, col)) ctx.fillRect((col + 4) * cell, (row + 4) * cell, cell, cell);
+      }
+    }
+    canvas.hidden = false;
+  }
+
+  async function startScan(run) {
+    try {
+      if (!window.jsQR) return qrNote('qr.noLib');
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      // Okno sa medzitým mohlo zavrieť.
+      if (run !== qrRun) return stream.getTracks().forEach((track) => track.stop());
+      qrStream = stream;
+      const video = $('#qr-video');
+      video.srcObject = stream;
+      video.hidden = false;
+      await video.play();
+      qrNote('qr.aim');
+      scanFrame(run, document.createElement('canvas'));
+    } catch (err) {
+      console.error(err);
+      if (run !== qrRun) return;
+      stopCamera();
+      qrNote('qr.noCamera');
+    }
+  }
+
+  function scanFrame(run, canvas) {
+    if (run !== qrRun) return;
+    const video = $('#qr-video');
+    if (video.videoWidth) {
+      const scale = Math.min(1, 1000 / video.videoWidth);
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const found = window.jsQR(image.data, image.width, image.height);
+      if (found && found.data) return finishScan(found.data);
+    }
+    setTimeout(() => scanFrame(run, canvas), 150);
+  }
+
+  // Výsledok dostane iba hra, ktorá o skenovanie požiadala.
+  function finishScan(text) {
+    if (!text || !qrSession || qrSession !== session) return;
+    closeQr();
+    $('#game-frame').contentWindow.postMessage({ type: 'PA_QR_RESULT', text }, '*');
+  }
+
+  async function shareQr() {
+    const area = $('#qr-text');
+    try {
+      if (navigator.share) return await navigator.share({ title: $('#qr-title').textContent, text: area.value });
+    } catch (err) {
+      if (err.name === 'AbortError') return; // používateľ zdieľanie zrušil
+      console.error(err);
+    }
+    try {
+      await navigator.clipboard.writeText(area.value);
+      qrNote('qr.copied');
+    } catch (err) {
+      console.error(err);
+      area.select();
+      qrNote('qr.copyFail');
+    }
+  }
+
   // Ukladanie z hry. Prijíma sa iba od práve otvoreného iframe a pod ID tejto hry.
   async function onGameMessage(event) {
     if (!session || event.source !== $('#game-frame').contentWindow) return;
-    if (!event.data || event.data.type !== 'PA_SAVE') return;
+    const type = event.data && event.data.type;
+    if (type === 'PA_QR_SHOW' || type === 'PA_QR_SCAN') return openQr(event.data);
+    if (type !== 'PA_SAVE') return;
     const game = session;
     try {
       const text = JSON.stringify(event.data.data);
@@ -245,7 +382,9 @@ start();`);
       online = (await API.listGames()).map((g) => ({
         id: `db-${g.id}`, remoteId: g.id, title: g.title, desc: g.description,
         author: g.author, catKey: `cat.${g.category}`,
-        plays: g.plays || 0, likes: g.likes || 0, featured: g.featured === 1
+        plays: g.plays || 0, likes: g.likes || 0, featured: g.featured === 1,
+        ratingCount: g.rating_count || 0,
+        rating: g.rating_count ? g.rating_sum / g.rating_count : 0
       }));
       await render();
     } catch (err) {
@@ -380,6 +519,58 @@ start();`);
     return row;
   }
 
+  // Jeden prehliadač hodnotí každú hru iba raz.
+  const RATED_KEY = 'pocket-arcade-rated';
+  function ratingRow(game) {
+    const row = textEl('div', 'rating', '');
+    const average = textEl('span', '', '');
+    const show = () => {
+      average.textContent = game.ratingCount ? `★ ${game.rating.toFixed(1)} (${game.ratingCount})` : t('rating.none');
+    };
+    show();
+    const stars = textEl('span', 'stars', '');
+    const rated = getIds(RATED_KEY).includes(game.id);
+    for (let n = 1; n <= 5; n++) {
+      const star = document.createElement('button');
+      star.type = 'button';
+      star.textContent = '☆';
+      star.title = `${t('rating.rate')}: ${n}`;
+      star.setAttribute('aria-label', star.title);
+      star.disabled = rated;
+      star.addEventListener('click', async () => {
+        const all = [...stars.children];
+        all.forEach((b) => { b.disabled = true; });
+        try {
+          const result = await API.rateGame(game.remoteId, n);
+          addId(RATED_KEY, game.id);
+          game.ratingCount = result.rating_count;
+          game.rating = result.rating_sum / result.rating_count;
+          all.forEach((b, i) => { b.textContent = i < n ? '★' : '☆'; });
+          show();
+          showStatus('msg.rated');
+        } catch (err) {
+          console.error(err);
+          all.forEach((b) => { b.disabled = false; });
+          showStatus('msg.rateFail');
+        }
+      });
+      stars.append(star);
+    }
+    row.append(average, stars);
+    return row;
+  }
+
+  // Celá obrazovka pre celý modál, aby lišta so zatvorením zostala dostupná.
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await $('#modal').requestFullscreen();
+    } catch (err) {
+      console.error(err);
+      showStatus('msg.fullscreenFail');
+    }
+  }
+
   // Porovnanie bez ohľadu na veľké písmená a diakritiku.
   const fold = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -407,7 +598,7 @@ start();`);
       // Nahlásiť a lajkovať sa dajú iba online hry, vstavané ukážky nie sú v databáze.
       if (game.remoteId) {
         el.querySelector('.cat').append(flagButton(game));
-        el.querySelector('.card-actions').before(statsRow(game));
+        el.querySelector('.card-actions').before(statsRow(game), ratingRow(game));
       }
       return el;
     });
@@ -723,9 +914,22 @@ start();`);
   $('#btn-install').addEventListener('click', installApp);
   document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   $('#btn-close').addEventListener('click', closeGame);
+  $('#btn-full').hidden = !document.fullscreenEnabled;
+  $('#btn-full').addEventListener('click', toggleFullscreen);
   window.addEventListener('message', onGameMessage);
   $('#btn-template').addEventListener('click', copyTemplate);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').hidden) closeGame(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || $('#modal').hidden) return;
+    if ($('#qr-box').hidden) closeGame();
+    else closeQr();
+  });
+  $('#qr-close').addEventListener('click', closeQr);
+  $('#qr-action').addEventListener('click', () => {
+    if (qrIsScan) finishScan($('#qr-text').value.trim());
+    else shareQr();
+  });
+  // Kamera nesmie bežať, keď je aplikácia na pozadí.
+  document.addEventListener('visibilitychange', () => { if (document.hidden && qrStream) closeQr(); });
   $('#upload-form').addEventListener('submit', submitUpload);
   $('#admin-form').addEventListener('submit', submitAdmin);
   $('#f-search').addEventListener('input', renderCatalog);

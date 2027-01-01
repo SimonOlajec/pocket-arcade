@@ -17,12 +17,15 @@
 //   featured INTEGER NOT NULL DEFAULT 0,
 //   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 // );
-const MAX_BYTES = 1900000;
+// Veľké hry: CREATE TABLE IF NOT EXISTS game_chunks (game_id INTEGER NOT NULL, chunk_index INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (game_id, chunk_index));
+const MAX_BYTES = 10000000;
+const SPLIT_OVER = 1800000;
+const CHUNK_BYTES = 1500000;
 const REPORT_LIMIT = 3;
 const CATEGORIES = ['arcade', 'strategy', 'multiplayer', 'logic', 'other'];
 const STATUSES = ['active', 'hidden'];
 const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
-const LIST_COLUMNS = 'id, title, description, category, author, size_bytes, version, reports, status, created_at, plays, likes, featured';
+const LIST_COLUMNS = 'id, title, description, category, author, size_bytes, version, reports, status, created_at, plays, likes, featured, rating_sum, rating_count';
 // Textová kontrola kódu hry. RTCPeerConnection je zámerne povolené (lokálny multiplayer).
 const FORBIDDEN = [
   ['<script src="http', /<script\b[^<>]*?[\s"'\/]src\s*=\s*["']?\s*(?:https?:)?\/\//i],
@@ -70,6 +73,37 @@ async function isAdmin(request, env) {
   return crypto.subtle.timingSafeEqual(a, b);
 }
 
+// Delí UTF-8 bajty tak, aby sa nerozrezal viacbajtový znak.
+function splitUtf8(bytes) {
+  const parts = [];
+  const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+  for (let start = 0; start < bytes.length;) {
+    let end = Math.min(start + CHUNK_BYTES, bytes.length);
+    while (end < bytes.length && (bytes[end] & 0xc0) === 0x80) end--;
+    parts.push(decoder.decode(bytes.subarray(start, end)));
+    start = end;
+  }
+  return parts;
+}
+
+// Rozdelená hra má v games prázdny html_code.
+async function readHtml(game, env) {
+  if (game.html_code) return game.html_code;
+  const { results } = await env.DB.prepare('SELECT data FROM game_chunks WHERE game_id = ? ORDER BY chunk_index').bind(game.id).all();
+  return results.map((row) => row.data).join('');
+}
+
+async function rateGame(id, request, env) {
+  const body = await request.json().catch(() => null);
+  const stars = body?.stars;
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) return json({ error: 'invalid' }, 400);
+  const game = await env.DB
+    .prepare("UPDATE games SET rating_sum = COALESCE(rating_sum, 0) + ?1, rating_count = COALESCE(rating_count, 0) + 1 WHERE id = ?2 AND status = 'active' RETURNING rating_sum, rating_count")
+    .bind(stars, id)
+    .first();
+  return game ? json(game) : json({ error: 'not_found' }, 404);
+}
+
 async function createGame(request, env) {
   // JSON escapovanie telo zväčší, preto je limit tela vyšší než limit hry.
   if (Number(request.headers.get('Content-Length')) > MAX_BYTES * 3) return json({ error: 'too_big' }, 413);
@@ -94,16 +128,32 @@ async function createGame(request, env) {
     return json({ error: 'captcha' }, 403);
   }
 
-  const sizeBytes = new TextEncoder().encode(html).length;
+  const bytes = new TextEncoder().encode(html);
+  const sizeBytes = bytes.length;
   if (sizeBytes > MAX_BYTES) return json({ error: 'too_big' }, 413);
   const found = FORBIDDEN.find(([, pattern]) => pattern.test(html));
   if (found) return json({ error: 'blocked', detail: found[0] }, 422);
 
+  const split = sizeBytes > SPLIT_OVER;
+  // Rozdelená hra je skrytá, kým nie sú uložené všetky časti.
   const result = await env.DB
-    .prepare("INSERT INTO games (title, description, category, author, html_code, size_bytes, version, reports, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, 0, 'active', CURRENT_TIMESTAMP)")
-    .bind(title, description, category, author, html, sizeBytes)
+    .prepare("INSERT INTO games (title, description, category, author, html_code, size_bytes, version, reports, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, CURRENT_TIMESTAMP)")
+    .bind(title, description, category, author, split ? '' : html, sizeBytes, split ? 'hidden' : 'active')
     .run();
-  return json({ id: result.meta.last_row_id }, 201);
+  const id = result.meta.last_row_id;
+  if (split) {
+    try {
+      const insert = env.DB.prepare('INSERT INTO game_chunks (game_id, chunk_index, data) VALUES (?, ?, ?)');
+      await env.DB.batch([
+        ...splitUtf8(bytes).map((part, index) => insert.bind(id, index, part)),
+        env.DB.prepare("UPDATE games SET status = 'active' WHERE id = ?").bind(id)
+      ]);
+    } catch (err) {
+      await env.DB.prepare('DELETE FROM games WHERE id = ?').bind(id).run();
+      throw err;
+    }
+  }
+  return json({ id }, 201);
 }
 
 async function reportGame(id, env) {
@@ -167,10 +217,13 @@ async function handleAdmin(request, env, path) {
   // Kód hry pre správcu, aj keď je skrytá. Nezapočíta sa do hraní.
   if (request.method === 'GET' && gameMatch) {
     const game = await env.DB.prepare('SELECT id, html_code FROM games WHERE id = ?').bind(Number(gameMatch[1])).first();
-    return game ? json(game) : json({ error: 'not_found' }, 404);
+    return game ? json({ id: game.id, html_code: await readHtml(game, env) }) : json({ error: 'not_found' }, 404);
   }
   if (request.method === 'DELETE' && gameMatch) {
-    const result = await env.DB.prepare('DELETE FROM games WHERE id = ?').bind(Number(gameMatch[1])).run();
+    const [, result] = await env.DB.batch([
+      env.DB.prepare('DELETE FROM game_chunks WHERE game_id = ?').bind(Number(gameMatch[1])),
+      env.DB.prepare('DELETE FROM games WHERE id = ?').bind(Number(gameMatch[1]))
+    ]);
     return result.meta.changes ? json({ ok: true }) : json({ error: 'not_found' }, 404);
   }
 
@@ -196,8 +249,10 @@ export default {
           .prepare("SELECT id, html_code FROM games WHERE id = ? AND status = 'active'")
           .bind(Number(match[1]))
           .first();
-        return game ? json(game) : json({ error: 'not_found' }, 404);
+        return game ? json({ id: game.id, html_code: await readHtml(game, env) }) : json({ error: 'not_found' }, 404);
       }
+      const rateMatch = path.match(/^\/api\/games\/(\d+)\/rate$/);
+      if (request.method === 'POST' && rateMatch) return await rateGame(Number(rateMatch[1]), request, env);
       const counterMatch = path.match(/^\/api\/games\/(\d+)\/(like|play)$/);
       if (request.method === 'POST' && counterMatch) {
         return await bumpCounter(Number(counterMatch[1]), `${counterMatch[2]}s`, env);
