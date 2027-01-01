@@ -104,7 +104,7 @@ start();`);
     const el = $('#status');
     el.textContent = detail ? `${t(key)} ${detail}` : t(key);
     // tyrkysová iba pre pozitívne stavy
-    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'msg.reported', 'upload.done', 'admin.done', 'guide.copied', 'msg.rated'].includes(key));
+    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'msg.reported', 'upload.done', 'admin.done', 'guide.copied', 'msg.rated', 'msg.exported', 'msg.imported', 'offline.upToDate'].includes(key));
     el.hidden = false;
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => { el.hidden = true; }, detail ? 10000 : 4000);
@@ -132,7 +132,14 @@ start();`);
     const [main, light] = ART[game.id] || DEFAULT_ART;
     const thumb = textEl('div', 'thumb', '');
     thumb.setAttribute('aria-hidden', 'true');
-    thumb.innerHTML = `<svg viewBox="0 0 32 18" shape-rendering="crispEdges"><path fill="#ff5a36" d="${main}"/><path fill="#f2f2f5" d="${light}"/></svg>`;
+    if (String(game.thumbnail || '').startsWith('data:image/')) {
+      const img = new Image();
+      img.src = game.thumbnail;
+      img.alt = '';
+      thumb.append(img);
+    } else {
+      thumb.innerHTML = `<svg viewBox="0 0 32 18" shape-rendering="crispEdges"><path fill="#ff5a36" d="${main}"/><path fill="#f2f2f5" d="${light}"/></svg>`;
+    }
     const no = entry ? entry.no : game.remoteId && game.remoteId + DEMOS.length;
     const number = no ? String(no).padStart(3, '0') : '---';
     const meta = textEl('div', 'meta', '');
@@ -381,15 +388,17 @@ start();`);
     try {
       online = (await API.listGames()).map((g) => ({
         id: `db-${g.id}`, remoteId: g.id, title: g.title, desc: g.description,
-        author: g.author, catKey: `cat.${g.category}`,
+        author: g.author, catKey: `cat.${g.category}`, thumbnail: g.thumbnail, size: g.size_bytes,
         plays: g.plays || 0, likes: g.likes || 0, featured: g.featured === 1,
         ratingCount: g.rating_count || 0,
         rating: g.rating_count ? g.rating_sum / g.rating_count : 0
       }));
       await render();
+      return true;
     } catch (err) {
       console.error(err);
       showStatus('msg.apiError');
+      return false;
     }
   }
 
@@ -404,8 +413,9 @@ start();`);
       return;
     }
     try {
-      const { id, remoteId, titleKey, title, desc, author, catKey } = game;
-      await DB.saveGame({ id, remoteId, titleKey, title, desc, author, catKey, html });
+      const { id, remoteId, titleKey, title, desc, author, catKey, thumbnail } = game;
+      await DB.saveGame({ id, remoteId, titleKey, title, desc, author, catKey, thumbnail, html });
+      outdated.delete(id);
       showStatus(messageKey);
       await render();
     } catch (err) {
@@ -551,7 +561,7 @@ start();`);
         } catch (err) {
           console.error(err);
           all.forEach((b) => { b.disabled = false; });
-          showStatus('msg.rateFail');
+          showStatus('msg.rateFail', err.message); // kód chyby zo servera pomáha pri diagnostike
         }
       });
       stars.append(star);
@@ -607,8 +617,9 @@ start();`);
 
   async function render() {
     let saved = [];
+    let saves = [];
     try {
-      saved = await DB.getAllGames();
+      [saved, saves] = await Promise.all([DB.getAllGames(), DB.getAllSaves()]);
     } catch (err) {
       console.error(err);
       showStatus('msg.dbError');
@@ -616,12 +627,17 @@ start();`);
     savedIds = new Set(saved.map((g) => g.id));
     renderCatalog();
 
+    const saveBytes = new Map(saves.map((s) => [s.id, bytesOf(JSON.stringify(s.data))]));
+    const gameBytes = (g) => bytesOf(g.html) + bytesOf(g.thumbnail);
+    const total = saved.reduce((sum, g) => sum + gameBytes(g), 0) + [...saveBytes.values()].reduce((sum, n) => sum + n, 0);
+    $('#mem-total').textContent = `${t('offline.total')}: ${formatBytes(total)}`;
+
     const offline = saved.map((game) => {
       // Aktualizácia berie aj nový názov, popis a kategóriu z katalógu.
       const latest = DEMOS.find((d) => d.id === game.id) || online.find((o) => o.id === game.id) || (game.remoteId ? game : null);
       const update = button('game.update', '', () => save(latest, 'msg.gameUpdated'));
       update.disabled = !latest;
-      return card(game, [
+      const el = card(game, [
         button('game.play', 'primary', async () => {
           await play(game, game.html);
           countPlay(game);
@@ -629,6 +645,9 @@ start();`);
         update,
         button('game.delete', 'danger', () => remove(game))
       ], true);
+      el.querySelector('.cat').before(textEl('p', 'cat', `${t('offline.size')}: ${formatBytes(gameBytes(game) + (saveBytes.get(game.id) || 0))}`));
+      if (outdated.has(game.id)) el.querySelector('.badge.ok').textContent = t('badge.update');
+      return el;
     });
     if (!offline.length) {
       const empty = document.createElement('p');
@@ -642,6 +661,150 @@ start();`);
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
     document.querySelectorAll('.panel').forEach((p) => { p.hidden = p.id !== `tab-${name}`; });
     if (name === 'upload') loadTurnstile();
+    if (name === 'offline') render();
+  }
+
+  // ---- Správca offline pamäte ----
+  let outdated = new Set();
+  const bytesOf = (text) => new Blob([text || '']).size;
+  const formatBytes = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)} MB` : `${(n / 1e3).toFixed(1)} KB`);
+
+  // Porovnáva veľkosť kódu a údaje s katalógom, hry sa pri tom nesťahujú.
+  async function checkUpdates() {
+    if (!(await loadCatalog())) return;
+    try {
+      const saved = await DB.getAllGames();
+      outdated = new Set(saved.filter((g) => {
+        const latest = online.find((o) => o.id === g.id);
+        return latest && (bytesOf(g.html) !== latest.size || g.title !== latest.title || g.desc !== latest.desc
+          || g.catKey !== latest.catKey || (g.thumbnail || '') !== (latest.thumbnail || ''));
+      }).map((g) => g.id));
+      await render();
+      showStatus(outdated.size ? 'offline.updates' : 'offline.upToDate', outdated.size || '');
+    } catch (err) {
+      console.error(err);
+      showStatus('msg.dbError');
+    }
+  }
+
+  async function exportPack() {
+    try {
+      const [games, saves] = await Promise.all([DB.getAllGames(), DB.getAllSaves()]);
+      const pack = { app: 'pocket-arcade', version: 1, games, saves: saves.filter((s) => !s.id.startsWith('test-')) };
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(pack)], { type: 'application/json' }));
+      link.download = 'pocket-arcade-backup.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      showStatus('msg.exported');
+    } catch (err) {
+      console.error(err);
+      showStatus('msg.dbError');
+    }
+  }
+
+  // Balíček je cudzí vstup: prijmú sa iba známe polia a platné ID. Hry bežia v rovnakom sandboxe.
+  async function importPack(event) {
+    const input = event.target;
+    const file = input.files[0];
+    input.value = '';
+    if (!file || !confirm(t('offline.confirmImport'))) return;
+    let pack;
+    try {
+      pack = JSON.parse(await file.text());
+    } catch (err) {
+      console.error(err);
+    }
+    if (!pack || pack.app !== 'pocket-arcade' || !Array.isArray(pack.games) || !Array.isArray(pack.saves)) return showStatus('msg.badPack');
+    const validId = (id) => typeof id === 'string' && /^(db-\d+|demo-[a-z]+)$/.test(id);
+    const str = (v) => (typeof v === 'string' ? v : undefined);
+    try {
+      for (const g of pack.games) {
+        if (!g || !validId(g.id) || typeof g.html !== 'string' || bytesOf(g.html) > CONFIG.MAX_GAME_BYTES) continue;
+        await DB.saveGame({
+          id: g.id, remoteId: Number.isInteger(g.remoteId) ? g.remoteId : undefined,
+          titleKey: str(g.titleKey), title: str(g.title), desc: str(g.desc), author: str(g.author),
+          catKey: str(g.catKey), thumbnail: str(g.thumbnail), html: g.html
+        });
+      }
+      for (const s of pack.saves) {
+        if (!s || !validId(s.id)) continue;
+        const text = JSON.stringify(s.data);
+        if (text !== undefined && text.length <= CONFIG.MAX_SAVE_CHARS) await DB.putSave(s.id, s.data);
+      }
+      await render();
+      showStatus('msg.imported');
+    } catch (err) {
+      console.error(err);
+      showStatus('msg.dbError');
+    }
+  }
+
+  // ---- Náhľad hry ----
+  const MAX_THUMB_CHARS = 20480; // 20 KB v Base64
+
+  // Zmenší obrázok na max. 160×160 px (WebP, inak JPEG). Prázdny alebo chybný vráti null.
+  function shrink(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onerror = () => resolve(null);
+      img.onload = () => {
+        const scale = Math.min(1, 160 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const pixels = new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+        if (pixels.every((p) => p === pixels[0])) return resolve(null);
+        // Priesvitné miesta dostanú farbu obrazovky (JPEG priesvitnosť nemá).
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = '#101016';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        for (const quality of [0.85, 0.65, 0.45, 0.25]) {
+          let out = canvas.toDataURL('image/webp', quality);
+          if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/jpeg', quality);
+          if (out.length <= MAX_THUMB_CHARS) return resolve(out);
+        }
+        resolve(null);
+      };
+      img.src = src;
+    });
+  }
+
+  async function shrinkFile(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      return await shrink(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  // Hra beží pár sekúnd v neviditeľnom sandboxe a pošle obraz zo svojho <canvas>.
+  function snapshot(html) {
+    return new Promise((resolve) => {
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.setAttribute('aria-hidden', 'true');
+      frame.tabIndex = -1;
+      frame.className = 'probe';
+      let timer;
+      const done = (data) => {
+        clearTimeout(timer);
+        window.removeEventListener('message', onShot);
+        frame.remove();
+        resolve(typeof data === 'string' && data.startsWith('data:image/') ? data : null);
+      };
+      const onShot = (e) => {
+        if (e.source === frame.contentWindow && e.data && e.data.type === 'PA_THUMB') done(e.data.data);
+      };
+      timer = setTimeout(done, 5000);
+      window.addEventListener('message', onShot);
+      frame.addEventListener('load', () => frame.contentWindow.postMessage({ type: 'PA_INIT', theme: 'dark', lang: currentLang, data: null }, '*'));
+      frame.srcdoc = SDK.wrap(html, SDK.PROBE);
+      document.body.append(frame);
+    });
   }
 
   // Turnstile sa načíta až v záložke Nahrať, takže offline nič neblokuje.
@@ -685,7 +848,7 @@ start();`);
   async function submitUpload(event) {
     event.preventDefault();
     const form = event.target;
-    const { title, description, category, author, file, code } = form.elements;
+    const { title, description, category, author, file, code, thumb } = form.elements;
     const picked = file.files[0];
     if (![title, description, author].every((field) => field.value.trim())) return showStatus('upload.missing');
     if (picked && !/\.html?$/i.test(picked.name)) return showStatus('upload.badType');
@@ -703,11 +866,20 @@ start();`);
       if (!html.trim()) return showStatus('upload.noCode');
       if (new Blob([html]).size > CONFIG.MAX_GAME_BYTES) return showStatus('upload.tooBig');
       showStatus('upload.sending');
+      const image = thumb.files[0];
+      let thumbnail = null;
+      if (image) {
+        thumbnail = await shrinkFile(image);
+        if (!thumbnail) return showStatus('upload.badImage');
+      } else {
+        const shot = await snapshot(html);
+        if (shot) thumbnail = await shrink(shot);
+      }
       sent = true;
       await API.uploadGame({
         title: title.value.trim(), description: description.value.trim(),
         category: category.value, author: author.value.trim(), html_code: html,
-        turnstile_token: token
+        thumbnail, turnstile_token: token
       });
       form.reset();
       showTab('catalog');
@@ -940,6 +1112,10 @@ start();`);
   if (new URLSearchParams(location.search).get('admin') === '1') revealAdmin();
   window.addEventListener('online', () => { if (!$('#tab-upload').hidden) loadTurnstile(); });
   $('#btn-update').addEventListener('click', forceUpdate);
+  $('#btn-check').addEventListener('click', checkUpdates);
+  $('#btn-export').addEventListener('click', exportPack);
+  $('#btn-import').addEventListener('click', () => $('#import-file').click());
+  $('#import-file').addEventListener('change', importPack);
   window.addEventListener('online', loadCatalog);
   render().then(loadCatalog);
 

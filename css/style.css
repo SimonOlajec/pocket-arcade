@@ -51,7 +51,10 @@ main { padding-block: 16px 32px; }
   background: var(--panel); border: 2px solid var(--line); border-radius: var(--r);
   box-shadow: 4px 4px 0 var(--shadow);
 }
-.thumb { aspect-ratio: 16 / 9; background: var(--screen); border: 2px solid var(--line); border-radius: var(--r); }
+.thumb { aspect-ratio: 16 / 9; overflow: hidden; background: var(--screen); border: 2px solid var(--line); border-radius: var(--r); }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.tools { max-width: 480px; margin: 0 auto 16px; font-weight: 700; }
+.probe { position: fixed; left: 0; top: 0; z-index: -1; width: 320px; height: 320px; border: 0; opacity: 0; pointer-events: none; }
 .thumb svg { display: block; width: 100%; height: 100%; }
 .meta { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .no { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -109,9 +112,9 @@ textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; 
   position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: #0d0f12;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-.modal-bar { flex-wrap: wrap; display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 8px 16px; border-bottom: 2px solid #2a2e36; background: #0d0f12; color: #f2f2f5; font-weight: 700; }
-.modal-bar .btn { background: #0d0f12; color: #ff5a36; border-color: #ff5a36; box-shadow: none; }
-.modal-bar #btn-full { margin-left: auto; }
+.modal-bar { display: flex; flex: none; gap: 8px; align-items: center; height: 38px; padding: 0 8px; border-bottom: 1px solid #2a2e36; background: #0d0f12; color: #f2f2f5; font-weight: 700; font-size: 14px; }
+#modal-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.modal-bar .btn { flex: none; width: 36px; min-height: 30px; height: 30px; padding: 0; font-size: 16px; line-height: 1; background: #0d0f12; color: #ff5a36; border-color: #ff5a36; box-shadow: none; }
 .qr-box { position: absolute; inset: 0; z-index: 2; display: flex; overflow: auto; padding: 16px; background: rgba(13, 15, 18, .92); }
 .qr-card { width: 100%; max-width: 420px; margin: auto; }
 .qr-card canvas, .qr-card video { flex: none; width: 100%; height: auto; }

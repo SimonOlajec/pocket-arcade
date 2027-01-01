@@ -62,7 +62,16 @@
       </div>
       <div id="catalog-list" class="grid"></div>
     </section>
-    <section id="tab-offline" class="panel" hidden><div id="offline-list" class="grid"></div></section>
+    <section id="tab-offline" class="panel" hidden>
+      <div class="card tools">
+        <p id="mem-total"></p>
+        <button id="btn-check" type="button" class="btn primary" data-i18n="offline.check"></button>
+        <button id="btn-export" type="button" class="btn" data-i18n="offline.export"></button>
+        <button id="btn-import" type="button" class="btn" data-i18n="offline.import"></button>
+        <input id="import-file" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div id="offline-list" class="grid"></div>
+    </section>
     <section id="tab-upload" class="panel" hidden>
       <details class="card guide">
         <summary data-i18n="guide.title">Návod pre tvorcov &amp; SDK</summary>
@@ -73,6 +82,9 @@
           <li data-i18n="guide.multi"></li>
           <li data-i18n="guide.sdk"></li>
           <li data-i18n="guide.save"></li>
+          <li data-i18n="guide.qrShow"></li>
+          <li data-i18n="guide.qrScan"></li>
+          <li data-i18n="guide.webrtc"></li>
         </ul>
         <button id="btn-template" type="button" class="btn primary" data-i18n="guide.copy"></button>
         <textarea id="template-code" rows="8" readonly spellcheck="false" data-i18n-aria="guide.copy" hidden></textarea>
@@ -96,6 +108,8 @@
           <input name="file" type="file" accept=".html,.htm,text/html"></label>
         <label><span data-i18n="upload.code">Alebo vlož HTML kód</span>
           <textarea name="code" rows="6" spellcheck="false"></textarea></label>
+        <label><span data-i18n="upload.thumb"></span>
+          <input name="thumb" type="file" accept="image/*"></label>
         <div id="turnstile-box" class="turnstile"></div>
         <p id="turnstile-note" class="note" data-i18n="upload.captchaOffline" hidden></p>
         <button class="btn primary" data-i18n="upload.submit">Nahrať hru</button>
@@ -129,8 +143,8 @@
   <div id="modal" class="modal" role="dialog" aria-modal="true" hidden>
     <div class="modal-bar">
       <span id="modal-title"></span>
-      <button id="btn-full" type="button" class="btn" data-i18n="game.fullscreen"></button>
-      <button id="btn-close" class="btn danger" data-i18n="game.close">Zavrieť hru</button>
+      <button id="btn-full" type="button" class="btn" data-i18n-aria="game.fullscreen">⛶</button>
+      <button id="btn-close" type="button" class="btn danger" data-i18n-aria="game.close">✕</button>
     </div>
     <iframe id="game-frame" sandbox="allow-scripts"></iframe>
     <!-- QR okno je vnútri modálu, aby ho bolo vidieť aj na celej obrazovke. -->

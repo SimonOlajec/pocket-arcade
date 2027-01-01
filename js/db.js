@@ -37,6 +37,7 @@ const DB = (() => {
   return {
     saveGame: (game) => run('readwrite', (store) => store.put(game)),
     getAllGames: () => run('readonly', (store) => store.getAll()),
+    getAllSaves: () => run('readonly', (store) => store.getAll(), CONFIG.SAVE_STORE),
     deleteGame: (id) => run('readwrite', (store) => store.delete(id)),
     getSave: async (id) => {
       const row = await run('readonly', (store) => store.get(id), CONFIG.SAVE_STORE);

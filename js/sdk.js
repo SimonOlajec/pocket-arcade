@@ -23,8 +23,16 @@ const SDK = (() => {
   window.PocketArcade = api;
 })();`;
 
+  // Náhľad: po chvíli pošle obsah prvého <canvas> hry (beží pred kódom hry).
+  const PROBE = `;setTimeout(() => {
+    const c = document.querySelector('canvas');
+    let data = null;
+    try { data = c && c.toDataURL(); } catch (e) {}
+    parent.postMessage({ type: 'PA_THUMB', data }, '*');
+  }, 1500);`;
+
   // CSP musí byť úplne na začiatku, aby ju kód hry nemohol predbehnúť.
-  const wrap = (html) => `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>${CLIENT}<\/script>
+  const wrap = (html, extra = '') => `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>${CLIENT}${extra}<\/script>
 ${html.replace(/^\uFEFF/, '')}`;
 
   function template() {
@@ -76,5 +84,5 @@ else start({ theme: 'dark', lang: 'sk', data: null });
 `;
   }
 
-  return { wrap, template };
+  return { wrap, template, PROBE };
 })();

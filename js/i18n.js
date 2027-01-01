@@ -87,7 +87,7 @@ const I18N = {
     'guide.file': 'Celá hra je 1 HTML súbor do 10 MB (štýly, skripty, obrázky aj zvuky priamo v ňom).',
     'guide.offline': 'Internet je zakázaný: žiadne externé skripty, písma, obrázky ani sieťové požiadavky.',
     'guide.limits': 'Obrázky a zvuky vkladaj ako data: alebo blob:. Nefunguje eval, Web Worker ani vlastné súbory písiem.',
-    'guide.multi': 'Lokálny multiplayer: rozdelená obrazovka na jednom zariadení alebo WebRTC cez Wi-Fi/hotspot (kódy si hráči vymenia ručne, kamera v hre nie je dostupná).',
+    'guide.multi': 'Lokálny multiplayer: rozdelená obrazovka na jednom zariadení alebo WebRTC cez Wi-Fi/hotspot (kódy si hráči vymenia cez QR službu appky, hra sama kameru nemá).',
     'guide.sdk': 'PocketArcade.onReady(info => …) ti dá info.theme (dark/light), info.lang (sk) a info.data (uložený postup alebo null).',
     'guide.save': 'PocketArcade.save(dáta) uloží postup (JSON, max. 100 000 znakov). Ukladaj priebežne, nie až pri zatvorení.',
     'guide.copy': 'Skopírovať štartovaciu šablónu hry',
@@ -132,7 +132,7 @@ const I18N = {
     'rating.rate': 'Ohodnotiť hviezdičkami',
     'msg.rated': 'Ďakujeme za hodnotenie.',
     'msg.rateFail': 'Hodnotenie sa nepodarilo odoslať. Skús to znova.',
-    'game.fullscreen': '⛶ Celá obrazovka',
+    'game.fullscreen': 'Celá obrazovka',
     'msg.fullscreenFail': 'Celú obrazovku sa nepodarilo zapnúť.',
     'qr.title': 'QR kód',
     'qr.scanTitle': 'Naskenuj QR kód',
@@ -145,7 +145,24 @@ const I18N = {
     'qr.copyFail': 'Kopírovanie zlyhalo. Označený text skopíruj ručne.',
     'qr.noCamera': 'Kamera nie je dostupná. Povoľ ju v prehliadači alebo kód prilep nižšie.',
     'qr.badText': 'Text je prázdny alebo príliš dlhý pre QR kód.',
-    'qr.noLib': 'QR knižnica sa nenačítala. Aktualizuj aplikáciu tlačidlom ↻.'
+    'qr.noLib': 'QR knižnica sa nenačítala. Aktualizuj aplikáciu tlačidlom ↻.',
+    'upload.thumb': 'Náhľadový obrázok (voliteľný, inak sa skúsi vytvoriť z <canvas> hry)',
+    'upload.badImage': 'Obrázok sa nepodarilo spracovať. Vyber iný.',
+    'offline.total': 'Hry a postup spolu',
+    'offline.size': 'Veľkosť',
+    'offline.check': 'Skontrolovať aktualizácie',
+    'offline.export': 'Exportovať balíček (.json)',
+    'offline.import': 'Importovať balíček',
+    'offline.confirmImport': 'Importuj iba balíček od niekoho, komu veríš. Rovnaké hry a ich postup sa prepíšu. Pokračovať?',
+    'offline.updates': 'Dostupné aktualizácie:',
+    'offline.upToDate': 'Všetky uložené hry sú aktuálne.',
+    'badge.update': 'Aktualizácia',
+    'msg.exported': 'Balíček nájdeš v stiahnutých súboroch.',
+    'msg.imported': 'Balíček je importovaný.',
+    'msg.badPack': 'Súbor nie je platný balíček Pocket Arcade.',
+    'guide.qrShow': 'QR zobrazenie: parent.postMessage({ type: "PA_QR_SHOW", title: "Pozvánka", text: kod }, "*") ukáže QR kód a zdieľanie. Text najviac asi 2 900 bajtov.',
+    'guide.qrScan': 'QR skenovanie: parent.postMessage({ type: "PA_QR_SCAN" }, "*"). Výsledok príde ako správa { type: "PA_QR_RESULT", text } (window.addEventListener("message", …), over e.source === parent).',
+    'guide.webrtc': 'Lokálny WebRTC: new RTCPeerConnection({ iceServers: [] }) bez STUN/TURN serverov. Počkaj, kým iceGatheringState bude "complete", potom prenes offer a answer cez QR. Obe zariadenia musia byť v jednej Wi-Fi alebo hotspote.'
   }
 };
 

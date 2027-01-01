@@ -8,6 +8,7 @@
 //   category TEXT NOT NULL,
 //   author TEXT NOT NULL,
 //   html_code TEXT NOT NULL,
+//   thumbnail TEXT,
 //   size_bytes INTEGER NOT NULL,
 //   version INTEGER NOT NULL DEFAULT 1,
 //   reports INTEGER NOT NULL DEFAULT 0,
@@ -22,10 +23,12 @@ const MAX_BYTES = 10000000;
 const SPLIT_OVER = 1800000;
 const CHUNK_BYTES = 1500000;
 const REPORT_LIMIT = 3;
+const MAX_THUMB_CHARS = 20480;
+const THUMB_PATTERN = /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+\/]+={0,2}$/;
 const CATEGORIES = ['arcade', 'strategy', 'multiplayer', 'logic', 'other'];
 const STATUSES = ['active', 'hidden'];
 const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
-const LIST_COLUMNS = 'id, title, description, category, author, size_bytes, version, reports, status, created_at, plays, likes, featured, rating_sum, rating_count';
+const LIST_COLUMNS = 'id, title, description, category, author, size_bytes, version, reports, status, created_at, plays, likes, featured, rating_sum, rating_count, thumbnail';
 // Textová kontrola kódu hry. RTCPeerConnection je zámerne povolené (lokálny multiplayer).
 const FORBIDDEN = [
   ['<script src="http', /<script\b[^<>]*?[\s"'\/]src\s*=\s*["']?\s*(?:https?:)?\/\//i],
@@ -134,11 +137,15 @@ async function createGame(request, env) {
   const found = FORBIDDEN.find(([, pattern]) => pattern.test(html));
   if (found) return json({ error: 'blocked', detail: found[0] }, 422);
 
+  // Neplatný alebo priveľký náhľad sa zahodí, hra sa nahrá aj bez neho.
+  const thumb = body.thumbnail;
+  const thumbnail = typeof thumb === 'string' && thumb.length <= MAX_THUMB_CHARS && THUMB_PATTERN.test(thumb) ? thumb : null;
+
   const split = sizeBytes > SPLIT_OVER;
   // Rozdelená hra je skrytá, kým nie sú uložené všetky časti.
   const result = await env.DB
-    .prepare("INSERT INTO games (title, description, category, author, html_code, size_bytes, version, reports, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, CURRENT_TIMESTAMP)")
-    .bind(title, description, category, author, split ? '' : html, sizeBytes, split ? 'hidden' : 'active')
+    .prepare("INSERT INTO games (title, description, category, author, html_code, size_bytes, version, reports, status, created_at, thumbnail) VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, CURRENT_TIMESTAMP, ?)")
+    .bind(title, description, category, author, split ? '' : html, sizeBytes, split ? 'hidden' : 'active', thumbnail)
     .run();
   const id = result.meta.last_row_id;
   if (split) {
