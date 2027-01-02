@@ -25,7 +25,7 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - `manifest.json` & `sw.js` – inštalácia na plochu a offline chod rozhrania
 
 ## Stav projektu (Aktualizuj po každom kroku!)
-Po každej zmene súborov zvýš verziu `CACHE` v `sw.js` aj `CONFIG.VERSION` v `js/config.js` (zobrazuje sa v pätičke). Teraz `v12`.
+Po každej zmene súborov zvýš verziu `CACHE` v `sw.js` aj `CONFIG.VERSION` v `js/config.js` (zobrazuje sa v pätičke). Teraz `v13`.
 
 ### Hotové a otestované
 - [x] GitHub repozitár, Claude Desktop (MCP Filesystem), nasadenie na GitHub Pages
@@ -47,14 +47,13 @@ Po každej zmene súborov zvýš verziu `CACHE` v `sw.js` aj `CONFIG.VERSION` v 
 - [ ] Krok E1: 1 lajk, hodnotenie, hranie a nahlásenie na hru a IP (`actions_log`, solený SHA-256, pri IPv6 blok /64)
 - [ ] Krok E1: vycentrovaný Turnstile, verzia v pätičke
 - [ ] Krok D2b: veľkosť pamäte, kontrola aktualizácií, export/import balíčka, návod k QR a WebRTC
+- [ ] Krok E2a: farebná ikona 16×8 (`mpix:`), 2 stĺpce pri nahrávaní na PC, štítok „Ohodnotené“, spätná väzba (`feedback`, strop 200/deň), 5 pokusov o heslo/IP/deň (`admin_attempts`), kontrola `Origin`. Po nasadení Workera overiť schému tabuliek (komentár vo `worker.js`).
 
 ### Ďalej
 - [ ] Krok 4: prvé hry (OpenFront klon, 2D Brawl Stars cez WebRTC)
 
 ### Zvážiť
-- Audit Workera, otvorené: heslo správcu nemá limit pokusov (použiť dlhý náhodný `ADMIN_KEY`)
-- Audit Workera, otvorené: CORS `*` bez kontroly `Origin` (cudzí web môže hlasovať cez prehliadače návštevníkov)
-- Audit Workera, otvorené: nahrávanie nemá limit na IP (chráni iba Turnstile, rozpočet DB 500 MB)
+- Audit Workera: nahrávanie nemá limit na IP (chráni iba Turnstile, rozpočet DB 500 MB)
 - Audit Workera: textová kontrola kódu sa dá obísť, skutočnou ochranou je sandbox a CSP v appke
 - WebRTC (STUN) CSP neblokuje
 - Staré obrázkové náhľady ostali v D1 a posielajú sa v zozname, hoci sa nezobrazujú (`UPDATE games SET thumbnail = NULL WHERE thumbnail LIKE 'data:%';`)

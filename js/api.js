@@ -12,13 +12,21 @@ const API = (() => {
   }
 
   // Heslo sa kóduje, aby v hlavičke fungovala aj diakritika.
-  function admin(key, path, method = 'GET', body) {
+  function admin(key, path, method = 'GET', body, base = 'games') {
     const headers = { 'X-Admin-Key': encodeURIComponent(key) };
     if (body) headers['Content-Type'] = 'application/json';
-    return request(`/api/admin/games${path}`, { method, headers, body: body && JSON.stringify(body) });
+    return request(`/api/admin/${base}${path}`, { method, headers, body: body && JSON.stringify(body) });
   }
 
   return {
+    sendFeedback: (category, message) => request('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ category, message })
+    }),
+    adminFeedback: async (key) => (await admin(key, '', 'GET', undefined, 'feedback')).feedback,
+    adminResolveFeedback: (key, id) => admin(key, `/${encodeURIComponent(id)}/done`, 'POST', undefined, 'feedback'),
+    adminDeleteFeedback: (key, id) => admin(key, `/${encodeURIComponent(id)}`, 'DELETE', undefined, 'feedback'),
     listGames: async () => (await request('/api/games')).games,
     getGame: (id) => request(`/api/games/${encodeURIComponent(id)}`),
     uploadGame: (game) => request('/api/games', {

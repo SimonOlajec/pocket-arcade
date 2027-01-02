@@ -104,7 +104,7 @@ start();`);
     const el = $('#status');
     el.textContent = detail ? `${t(key)} ${detail}` : t(key);
     // tyrkysová iba pre pozitívne stavy
-    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'msg.reported', 'upload.done', 'admin.done', 'guide.copied', 'msg.rated', 'msg.exported', 'msg.imported', 'offline.upToDate', 'msg.allDeleted', 'msg.saveReset'].includes(key));
+    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'msg.reported', 'upload.done', 'admin.done', 'guide.copied', 'msg.rated', 'msg.exported', 'msg.imported', 'offline.upToDate', 'msg.allDeleted', 'msg.saveReset', 'fb.sent'].includes(key));
     el.hidden = false;
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => { el.hidden = true; }, detail ? 10000 : 4000);
@@ -552,7 +552,7 @@ start();`);
     return row;
   }
 
-  // Jeden prehliadač hodnotí každú hru iba raz.
+  // Jeden prehliadač hodnotí každú hru iba raz. Po hlasovaní hviezdičky nahradí štítok.
   const RATED_KEY = 'pocket-arcade-rated';
   function ratingRow(game) {
     const row = textEl('div', 'rating', '');
@@ -561,15 +561,18 @@ start();`);
       average.textContent = game.ratingCount ? `★ ${game.rating.toFixed(1)} (${game.ratingCount})` : t('rating.none');
     };
     show();
+    const ratedBadge = () => textEl('span', 'badge ok', `✓ ${t('rating.done')}`);
+    if (getIds(RATED_KEY).includes(game.id)) {
+      row.append(average, ratedBadge());
+      return row;
+    }
     const stars = textEl('span', 'stars', '');
-    const rated = getIds(RATED_KEY).includes(game.id);
     for (let n = 1; n <= 5; n++) {
       const star = document.createElement('button');
       star.type = 'button';
       star.textContent = '☆';
       star.title = `${t('rating.rate')}: ${n}`;
       star.setAttribute('aria-label', star.title);
-      star.disabled = rated;
       star.addEventListener('click', async () => {
         const all = [...stars.children];
         all.forEach((b) => { b.disabled = true; });
@@ -578,7 +581,7 @@ start();`);
           addId(RATED_KEY, game.id);
           game.ratingCount = result.rating_count;
           game.rating = result.rating_count ? result.rating_sum / result.rating_count : 0;
-          if (!result.duplicate) all.forEach((b, i) => { b.textContent = i < n ? '★' : '☆'; });
+          stars.replaceWith(ratedBadge());
           show();
           showStatus(result.duplicate ? 'msg.alreadyRated' : 'msg.rated');
         } catch (err) {
@@ -767,14 +770,23 @@ start();`);
     }
   }
 
-  // ---- Pixelová ikona 8×8 ----
-  // Formát: pixel:#rrggbb:64 znakov 0/1 (po riadkoch). Nič iné sa nevykreslí.
+  // ---- Pixelová ikona 16×8 ----
+  // mpix:128 znakov 0–6 (po riadkoch, 0 = pozadie). Staršie 8×8 ikony (pixel:) sa stále vykreslia.
   const ICON_PATTERN = /^pixel:(#[0-9a-f]{6}):([01]{64})$/;
+  const MULTI_PATTERN = /^mpix:([0-6]{128})$/;
   const ICON_COLORS = ['#ff5a36', '#ffcd3c', '#7ddc5a', '#5aa9ff', '#c77dff', '#f2f2f5'];
-  let iconColor = ICON_COLORS[0];
-  let iconBits = Array(64).fill('0');
+  let iconColor = 1; // index farby 1–6
+  let iconPixels = Array(128).fill(0);
 
   function iconSvg(value) {
+    const multi = MULTI_PATTERN.exec(value || '');
+    if (multi) {
+      const paths = ICON_COLORS.map((color, c) => {
+        const d = [...multi[1]].map((v, i) => (Number(v) === c + 1 ? `M${i % 16} ${Math.floor(i / 16)}h1v1h-1z` : '')).join('');
+        return d ? `<path fill="${color}" d="${d}"/>` : '';
+      }).join('');
+      return `<svg viewBox="0 0 16 8" shape-rendering="crispEdges">${paths}</svg>`;
+    }
     const match = ICON_PATTERN.exec(value || '');
     if (!match) return null;
     const [, color, bits] = match;
@@ -782,27 +794,29 @@ start();`);
     return `<svg viewBox="-1 -1 10 10" shape-rendering="crispEdges"><path fill="${color}" d="${path}"/></svg>`;
   }
 
-  const iconValue = () => (iconBits.includes('1') ? `pixel:${iconColor}:${iconBits.join('')}` : null);
+  const iconValue = () => (iconPixels.some(Boolean) ? `mpix:${iconPixels.join('')}` : null);
 
   function paintIcon() {
-    const grid = $('#px-grid');
-    grid.style.setProperty('--px', iconColor);
-    [...grid.children].forEach((cell, i) => cell.setAttribute('aria-pressed', String(iconBits[i] === '1')));
-    [...$('#px-colors').children].forEach((b) => b.setAttribute('aria-pressed', String(b.value === iconColor)));
+    [...$('#px-grid').children].forEach((cell, i) => {
+      cell.style.background = iconPixels[i] ? ICON_COLORS[iconPixels[i] - 1] : '';
+      cell.setAttribute('aria-pressed', String(iconPixels[i] > 0));
+    });
+    [...$('#px-colors').children].forEach((b) => b.setAttribute('aria-pressed', String(Number(b.value) === iconColor)));
   }
 
   function clearIcon() {
-    iconBits = Array(64).fill('0');
+    iconPixels = Array(128).fill(0);
     paintIcon();
   }
 
-  // Zrkadlovo súmerné ikony pripomínajú retro votrelcov.
+  // Zrkadlovo súmerné dvojfarebné ikony.
   function randomIcon() {
-    do {
-      const half = Array.from({ length: 32 }, () => (Math.random() < 0.5 ? '1' : '0'));
-      iconBits = Array.from({ length: 64 }, (_, i) => half[Math.floor(i / 8) * 4 + Math.min(i % 8, 7 - (i % 8))]);
-    } while (!iconBits.includes('1'));
-    iconColor = ICON_COLORS[Math.floor(Math.random() * ICON_COLORS.length)];
+    const pick = () => 1 + Math.floor(Math.random() * ICON_COLORS.length);
+    const main = pick();
+    const second = pick();
+    const half = Array.from({ length: 64 }, () => (Math.random() < 0.55 ? 0 : Math.random() < 0.7 ? main : second));
+    iconPixels = Array.from({ length: 128 }, (_, i) => half[Math.floor(i / 16) * 8 + Math.min(i % 16, 15 - (i % 16))]);
+    iconColor = main;
     paintIcon();
   }
 
@@ -811,21 +825,22 @@ start();`);
       const swatch = document.createElement('button');
       swatch.type = 'button';
       swatch.className = 'swatch';
-      swatch.value = color;
+      swatch.value = i + 1;
       swatch.style.background = color;
       swatch.setAttribute('aria-label', `${t('icon.color')} ${i + 1}`);
       swatch.addEventListener('click', () => {
-        iconColor = color;
+        iconColor = i + 1;
         paintIcon();
       });
       $('#px-colors').append(swatch);
     });
-    iconBits.forEach((_, i) => {
+    iconPixels.forEach((_, i) => {
       const cell = document.createElement('button');
       cell.type = 'button';
-      cell.setAttribute('aria-label', `${t('icon.pixel')} ${Math.floor(i / 8) + 1}:${(i % 8) + 1}`);
+      cell.setAttribute('aria-label', `${t('icon.pixel')} ${Math.floor(i / 16) + 1}:${(i % 16) + 1}`);
+      // Klik rovnakou farbou políčko vymaže, inou ho prefarbí.
       cell.addEventListener('click', () => {
-        iconBits[i] = iconBits[i] === '1' ? '0' : '1';
+        iconPixels[i] = iconPixels[i] === iconColor ? 0 : iconColor;
         paintIcon();
       });
       $('#px-grid').append(cell);
@@ -936,12 +951,63 @@ start();`);
 
   function adminError(err) {
     console.error(err);
-    if (err.message !== 'unauthorized') return showStatus('admin.fail');
+    if (!['unauthorized', 'locked'].includes(err.message)) return showStatus('admin.fail');
     adminKey = '';
     $('#admin-form').hidden = false;
     $('#admin-panel').hidden = true;
+    $('#admin-fb-wrap').hidden = true;
     $('#admin-list').replaceChildren();
-    showStatus('admin.badKey');
+    $('#admin-feedback').replaceChildren();
+    showStatus(err.message === 'locked' ? 'admin.locked' : 'admin.badKey');
+  }
+
+  function feedbackCard(item) {
+    const done = item.status === 'done';
+    const el = textEl('article', done ? 'card saved' : 'card', '');
+    const keys = { game_bug: 'fb.bugGame', translation: 'fb.bugText', design: 'fb.design', idea: 'fb.idea' };
+    const actions = textEl('div', 'card-actions', '');
+    if (!done) actions.append(button('fb.resolve', 'primary', () => adminAction(() => API.adminResolveFeedback(adminKey, item.id))));
+    actions.append(button('game.delete', 'danger', () => {
+      if (confirm(t('fb.confirmDelete'))) adminAction(() => API.adminDeleteFeedback(adminKey, item.id));
+    }));
+    el.append(
+      textEl('p', 'cat', `${t(keys[item.category] || 'fb.other')} · ${item.created_at}${done ? ` · ${t('fb.resolved')}` : ''}`),
+      textEl('p', 'feedback-text', item.message),
+      actions
+    );
+    return el;
+  }
+
+  async function loadFeedback() {
+    try {
+      const items = await API.adminFeedback(adminKey);
+      $('#admin-feedback').replaceChildren(...(items.length ? items.map(feedbackCard) : [textEl('p', '', t('fb.empty'))]));
+      $('#admin-fb-wrap').hidden = false;
+    } catch (err) {
+      adminError(err);
+    }
+  }
+
+  async function sendFeedback(event) {
+    event.preventDefault();
+    const form = event.target;
+    const { category, message } = form.elements;
+    const text = message.value.trim();
+    if (!text) return;
+    const submit = form.querySelector('button.primary');
+    submit.disabled = true;
+    $('#fb-note').textContent = '';
+    try {
+      await API.sendFeedback(category.value, text);
+      form.reset();
+      $('#fb-dialog').close();
+      showStatus('fb.sent');
+    } catch (err) {
+      console.error(err);
+      $('#fb-note').textContent = t('fb.fail');
+    } finally {
+      submit.disabled = false;
+    }
   }
 
   async function testGame(game) {
@@ -1036,10 +1102,11 @@ start();`);
     $('#admin-form').hidden = true;
     $('#admin-panel').hidden = false;
     renderAdmin();
+    await loadFeedback();
   }
 
   async function adminAction(action) {
-    const buttons = $('#admin-list').querySelectorAll('button');
+    const buttons = document.querySelectorAll('#admin-list button, #admin-feedback button');
     buttons.forEach((b) => { b.disabled = true; });
     try {
       await action();
@@ -1093,6 +1160,12 @@ start();`);
 
   applyI18n();
   initIconEditor();
+  $('#btn-feedback').addEventListener('click', () => {
+    $('#fb-note').textContent = '';
+    $('#fb-dialog').showModal();
+  });
+  $('#fb-close').addEventListener('click', () => $('#fb-dialog').close());
+  $('#fb-form').addEventListener('submit', sendFeedback);
   $('#app-version').textContent = `${t('app.title')} · ${CONFIG.VERSION}`;
   $('#btn-delete-all').addEventListener('click', removeAll);
   applyTheme(document.documentElement.dataset.theme);

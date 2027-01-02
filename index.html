@@ -91,6 +91,7 @@
         <textarea id="template-code" rows="8" readonly spellcheck="false" data-i18n-aria="guide.copy" hidden></textarea>
       </details>
       <form id="upload-form" class="card">
+        <div class="up-col">
         <label><span data-i18n="upload.name">Názov hry</span>
           <input name="title" maxlength="40" required></label>
         <label><span data-i18n="upload.desc">Popis</span>
@@ -109,6 +110,8 @@
           <input name="file" type="file" accept=".html,.htm,text/html"></label>
         <label><span data-i18n="upload.code">Alebo vlož HTML kód</span>
           <textarea name="code" rows="6" spellcheck="false"></textarea></label>
+        </div>
+        <div class="up-col">
         <fieldset class="pixel-editor">
           <legend data-i18n="upload.icon"></legend>
           <div id="px-colors" class="px-colors"></div>
@@ -121,6 +124,7 @@
         <div id="turnstile-box" class="turnstile"></div>
         <p id="turnstile-note" class="note" data-i18n="upload.captchaOffline" hidden></p>
         <button class="btn primary" data-i18n="upload.submit">Nahrať hru</button>
+        </div>
       </form>
     </section>
     <section id="tab-admin" class="panel" hidden>
@@ -140,14 +144,37 @@
           </select></label>
       </div>
       <div id="admin-list" class="grid"></div>
+      <div id="admin-fb-wrap" hidden>
+        <h2 data-i18n="fb.title"></h2>
+        <div id="admin-feedback" class="grid"></div>
+      </div>
     </section>
 
     <div id="install-banner" class="install" hidden>
       <span data-i18n="install.hint">Maj hry rovno na ploche.</span>
       <button id="btn-install" type="button" class="btn primary" data-i18n="install.button">Inštalovať appku</button>
     </div>
-    <footer id="app-version" class="foot"></footer>
+    <footer class="foot"><span id="app-version"></span> · <button id="btn-feedback" type="button" class="link" data-i18n="fb.link"></button></footer>
   </main>
+
+  <dialog id="fb-dialog" class="fb-dialog">
+    <form id="fb-form" class="card">
+      <h2 data-i18n="fb.title"></h2>
+      <label><span data-i18n="fb.category"></span>
+        <select name="category">
+          <option value="game_bug" data-i18n="fb.bugGame"></option>
+          <option value="translation" data-i18n="fb.bugText"></option>
+          <option value="design" data-i18n="fb.design"></option>
+          <option value="idea" data-i18n="fb.idea"></option>
+          <option value="other" data-i18n="fb.other"></option>
+        </select></label>
+      <label><span data-i18n="fb.message"></span>
+        <textarea name="message" rows="5" maxlength="1000" required></textarea></label>
+      <p id="fb-note" class="note" role="status"></p>
+      <button class="btn primary" data-i18n="fb.send"></button>
+      <button id="fb-close" type="button" class="btn" data-i18n="qr.close"></button>
+    </form>
+  </dialog>
 
   <div id="modal" class="modal" role="dialog" aria-modal="true" hidden>
     <div class="modal-bar">

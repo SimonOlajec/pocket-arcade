@@ -25,8 +25,16 @@ const MAX_BYTES = 10000000;
 const SPLIT_OVER = 1800000;
 const CHUNK_BYTES = 1500000;
 const REPORT_LIMIT = 3;
-// Ikona 8×8: pixel:#rrggbb:64 znakov 0/1.
-const THUMB_PATTERN = /^pixel:#[0-9a-f]{6}:[01]{64}$/;
+// Ikona 16×8: mpix:128 znakov 0–6. Staršia 8×8: pixel:#rrggbb:64 znakov 0/1.
+const THUMB_PATTERN = /^(mpix:[0-6]{128}|pixel:#[0-9a-f]{6}:[01]{64})$/;
+// Predpokladaná schéma:
+// feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT, message TEXT, status TEXT DEFAULT 'new', created_at TEXT DEFAULT CURRENT_TIMESTAMP)
+// admin_attempts (ip_hash TEXT, day TEXT, attempts INTEGER, PRIMARY KEY (ip_hash, day))
+const FEEDBACK_CATEGORIES = ['game_bug', 'translation', 'design', 'idea', 'other'];
+const FEEDBACK_DAILY_MAX = 200;
+const ADMIN_MAX_ATTEMPTS = 5;
+// Origin chráni pred cudzími webmi v prehliadači, nie pred skriptami mimo prehliadača.
+const ALLOWED_ORIGIN = /^(https:\/\/simonolajec\.github\.io|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 const CATEGORIES = ['arcade', 'strategy', 'multiplayer', 'logic', 'other'];
 const STATUSES = ['active', 'hidden'];
 const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
@@ -208,8 +216,37 @@ const reportGame = (id, request, env) => applyOnce(request, env, id, 'report',
 const bumpCounter = (id, action, request, env) => applyOnce(request, env, id, action,
   `${action}s = COALESCE(${action}s, 0) + 1`, `${action}s`);
 
+async function createFeedback(request, env) {
+  const body = await request.json().catch(() => null);
+  const message = clean(body?.message, 1000);
+  if (!message || !FEEDBACK_CATEGORIES.includes(body?.category)) return json({ error: 'invalid' }, 400);
+  // Denný strop pre celú appku, aby sa databáza nedala zaplaviť.
+  const result = await env.DB
+    .prepare("INSERT INTO feedback (category, message, status, created_at) SELECT ?, ?, 'new', CURRENT_TIMESTAMP WHERE (SELECT COUNT(*) FROM feedback WHERE created_at >= date('now')) < ?")
+    .bind(body.category, message, FEEDBACK_DAILY_MAX).run();
+  return result.meta.changes ? json({ ok: true }, 201) : json({ error: 'too_many' }, 429);
+}
+
 async function handleAdmin(request, env, path) {
+  // Pokus sa započíta pred overením (súbežné požiadavky limit neobídu), po správnom hesle sa vráti.
+  const key = [await ipHash(request, env), new Date().toISOString().slice(0, 10)];
+  const { attempts } = await env.DB
+    .prepare('INSERT INTO admin_attempts (ip_hash, day, attempts) VALUES (?, ?, 1) ON CONFLICT (ip_hash, day) DO UPDATE SET attempts = attempts + 1 RETURNING attempts')
+    .bind(...key).first();
+  if (attempts > ADMIN_MAX_ATTEMPTS) return json({ error: 'locked' }, 429);
   if (!(await isAdmin(request, env))) return json({ error: 'unauthorized' }, 401);
+  await env.DB.prepare('UPDATE admin_attempts SET attempts = attempts - 1 WHERE ip_hash = ? AND day = ?').bind(...key).run();
+
+  if (request.method === 'GET' && path === '/api/admin/feedback') {
+    const { results } = await env.DB.prepare('SELECT id, category, message, status, created_at FROM feedback ORDER BY id DESC LIMIT 200').all();
+    return json({ feedback: results });
+  }
+  const feedbackMatch = path.match(/^\/api\/admin\/feedback\/(\d+)(\/done)?$/);
+  if (feedbackMatch && request.method === (feedbackMatch[2] ? 'POST' : 'DELETE')) {
+    const sql = feedbackMatch[2] ? "UPDATE feedback SET status = 'done' WHERE id = ?" : 'DELETE FROM feedback WHERE id = ?';
+    const result = await env.DB.prepare(sql).bind(Number(feedbackMatch[1])).run();
+    return result.meta.changes ? json({ ok: true }) : json({ error: 'not_found' }, 404);
+  }
 
   if (request.method === 'GET' && path === '/api/admin/games') {
     const { results } = await env.DB.prepare(`SELECT ${ADMIN_COLUMNS} FROM games ORDER BY id DESC`).all();
@@ -270,7 +307,11 @@ export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const path = new URL(request.url).pathname.replace(/\/+$/, '');
+    if (request.method !== 'GET' && !ALLOWED_ORIGIN.test(request.headers.get('Origin') || '')) {
+      return json({ error: 'origin' }, 403);
+    }
     try {
+      if (request.method === 'POST' && path === '/api/feedback') return await createFeedback(request, env);
       if (path.startsWith('/api/admin/')) return await handleAdmin(request, env, path);
       if (request.method === 'GET' && path === '/api/games') {
         const { results } = await env.DB
