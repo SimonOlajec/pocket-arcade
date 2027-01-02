@@ -191,6 +191,22 @@ const I18N = {
     'msg.badPack': 'Súbor nie je platný balíček Pocket Arcade.',
     'guide.qrShow': 'QR zobrazenie: parent.postMessage({ type: "PA_QR_SHOW", title: "Pozvánka", text: kod }, "*") ukáže QR kód a zdieľanie. Text najviac asi 2 900 bajtov.',
     'guide.qrScan': 'QR skenovanie: parent.postMessage({ type: "PA_QR_SCAN" }, "*"). Výsledok príde ako správa { type: "PA_QR_RESULT", text } (window.addEventListener("message", …), over e.source === parent).',
+    'fb.limit': 'Dnes si už poslal 5 správ. Skús to zajtra.',
+    'net.lobby': 'Lobby',
+    'net.title': 'Multiplayer Lobby',
+    'net.players': 'Pripojení hráči',
+    'net.host': 'Vytvoriť hru / pridať hráča',
+    'net.join': 'Pripojiť sa',
+    'net.leave': 'Odpojiť',
+    'net.showOffer': 'Nech kamarát naskenuje tento kód. Potom ty naskenuj jeho odpoveď.',
+    'net.scanAnswer': 'Naskenovať odpoveď',
+    'net.showAnswer': 'Ukáž tento kód hostiteľovi a nezatváraj ho, kým sa nespojíte.',
+    'net.usePaste': 'Použiť vložený kód',
+    'net.wait': 'Spájam…',
+    'net.connected': 'Spojené. Môžeš zavrieť okno a spustiť hru.',
+    'net.lost': 'Spojenie zlyhalo alebo sa prerušilo. Skúste spoločnú Wi-Fi alebo hotspot.',
+    'net.badCode': 'Tento kód sa nedá použiť. Skontroluj, či ide o správny QR kód.',
+    'guide.net': 'Lobby: hráči sa spoja v appke ešte pred spustením hry. info.netRole je "host", "client" alebo "offline". Posielaj parent.postMessage({ type: "PA_NET_SEND", payload }, "*") (JSON, max. 16 000 znakov) a prijímaj správy { type: "PA_NET_MSG", payload } (over e.source === parent). Správa od klienta príde hostiteľovi aj ostatným klientom.',
     'guide.webrtc': 'Lokálny WebRTC: new RTCPeerConnection({ iceServers: [] }) bez STUN/TURN serverov. Počkaj, kým iceGatheringState bude "complete", potom prenes offer a answer cez QR. Obe zariadenia musia byť v jednej Wi-Fi alebo hotspote.'
   }
 };

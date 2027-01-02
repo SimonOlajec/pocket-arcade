@@ -19,13 +19,14 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - `js/db.js` – práca s IndexedDB (hry a uložený postup)
 - `js/api.js` – komunikácia s Cloudflare Workerom
 - `js/sdk.js` – bezpečnostný obal hier (CSP v iframe), SDK mostík `window.PocketArcade` (`PA_INIT` / `PA_SAVE`) a štartovacia šablóna
+- `js/net.js` – Multiplayer Lobby (WebRTC spojenie medzi hráčmi, trvá aj medzi hrami)
 - `js/app.js` – hlavná aplikačná logika
 - `js/vendor/` – `qrcode.js` (qrcode-generator) a `jsQR.js`
 - `worker/worker.js` – API pre Cloudflare Worker (D1 binding `DB`, tabuľky `games`, `game_chunks` a `actions_log`); nasadzuje sa ručne v Cloudflare
 - `manifest.json` & `sw.js` – inštalácia na plochu a offline chod rozhrania
 
 ## Stav projektu (Aktualizuj po každom kroku!)
-Po každej zmene súborov zvýš verziu `CACHE` v `sw.js` aj `CONFIG.VERSION` v `js/config.js` (zobrazuje sa v pätičke). Teraz `v13`.
+Po každej zmene súborov zvýš verziu `CACHE` v `sw.js` aj `CONFIG.VERSION` v `js/config.js` (zobrazuje sa v pätičke). Teraz `v14`.
 
 ### Hotové a otestované
 - [x] GitHub repozitár, Claude Desktop (MCP Filesystem), nasadenie na GitHub Pages
@@ -39,6 +40,8 @@ Po každej zmene súborov zvýš verziu `CACHE` v `sw.js` aj `CONFIG.VERSION` v 
 - [x] Krok D2a: QR modul `PA_QR_SHOW` / `PA_QR_SCAN` / `PA_QR_RESULT`
 
 ### Napísané, čaká na test (skontrolované čítaním)
+- [ ] Limit spätnej väzby: 1 000 znakov a 5 správ/IP/deň (kľúč `fb:` + ip_hash v `admin_attempts`); nasadiť `worker/worker.js`
+- [ ] Multiplayer Lobby (`js/net.js`): WebRTC hviezda cez STUN `stun.l.google.com`, párovanie dvoma QR kódmi, správy `PA_NET_SEND` / `PA_NET_MSG`, `netRole` v `PA_INIT` (bez TURN sa cez internet niektoré siete nespoja)
 - [ ] Nasadiť nový `worker/worker.js` v Cloudflare a v D1 spustiť `CREATE UNIQUE INDEX IF NOT EXISTS actions_log_once ON actions_log (ip_hash, game_id, action_type);`
 - [ ] Hodnotenie 1–5 ★ (v kóde sa chyba nenašla, overiť po nasadení)
 - [ ] Kompaktná herná lišta (38 px)

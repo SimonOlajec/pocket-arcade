@@ -6,9 +6,9 @@ const SDK = (() => {
   const CLIENT = `(() => {
   let ready = false;
   const waiting = [];
-  const info = () => ({ theme: api.theme, lang: api.lang, data: api.data });
+  const info = () => ({ theme: api.theme, lang: api.lang, data: api.data, netRole: api.netRole });
   const api = {
-    theme: 'dark', lang: 'sk', data: null,
+    theme: 'dark', lang: 'sk', data: null, netRole: 'offline',
     onReady(fn) { if (ready) fn(info()); else waiting.push(fn); },
     save(data) { api.data = data; parent.postMessage({ type: 'PA_SAVE', data }, '*'); }
   };
@@ -17,6 +17,7 @@ const SDK = (() => {
     api.theme = e.data.theme;
     api.lang = e.data.lang;
     api.data = e.data.data;
+    api.netRole = e.data.netRole;
     ready = true;
     waiting.splice(0).forEach((fn) => fn(info()));
   });

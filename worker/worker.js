@@ -32,6 +32,8 @@ const THUMB_PATTERN = /^(mpix:[0-6]{128}|pixel:#[0-9a-f]{6}:[01]{64})$/;
 // admin_attempts (ip_hash TEXT, day TEXT, attempts INTEGER, PRIMARY KEY (ip_hash, day))
 const FEEDBACK_CATEGORIES = ['game_bug', 'translation', 'design', 'idea', 'other'];
 const FEEDBACK_DAILY_MAX = 200;
+const FEEDBACK_IP_MAX = 5;
+const FEEDBACK_MAX_CHARS = 1000;
 const ADMIN_MAX_ATTEMPTS = 5;
 // Origin chráni pred cudzími webmi v prehliadači, nie pred skriptami mimo prehliadača.
 const ALLOWED_ORIGIN = /^(https:\/\/simonolajec\.github\.io|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
@@ -218,8 +220,15 @@ const bumpCounter = (id, action, request, env) => applyOnce(request, env, id, ac
 
 async function createFeedback(request, env) {
   const body = await request.json().catch(() => null);
-  const message = clean(body?.message, 1000);
-  if (!message || !FEEDBACK_CATEGORIES.includes(body?.category)) return json({ error: 'invalid' }, 400);
+  const message = typeof body?.message === 'string' ? body.message.trim() : '';
+  if (!message || message.length > FEEDBACK_MAX_CHARS || !FEEDBACK_CATEGORIES.includes(body?.category)) {
+    return json({ error: 'invalid' }, 400);
+  }
+  // Limit na IP (deň v UTC) používa tabuľku admin_attempts s predponou 'fb:', schéma D1 sa nemení.
+  const { attempts } = await env.DB
+    .prepare('INSERT INTO admin_attempts (ip_hash, day, attempts) VALUES (?, ?, 1) ON CONFLICT (ip_hash, day) DO UPDATE SET attempts = attempts + 1 RETURNING attempts')
+    .bind(`fb:${await ipHash(request, env)}`, new Date().toISOString().slice(0, 10)).first();
+  if (attempts > FEEDBACK_IP_MAX) return json({ error: 'daily_limit' }, 429);
   // Denný strop pre celú appku, aby sa databáza nedala zaplaviť.
   const result = await env.DB
     .prepare("INSERT INTO feedback (category, message, status, created_at) SELECT ?, ?, 'new', CURRENT_TIMESTAMP WHERE (SELECT COUNT(*) FROM feedback WHERE created_at >= date('now')) < ?")

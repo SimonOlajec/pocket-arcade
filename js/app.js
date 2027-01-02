@@ -179,7 +179,7 @@ start();`);
       frame.addEventListener('load', () => {
         if (session !== current) return;
         const theme = document.documentElement.dataset.theme;
-        frame.contentWindow.postMessage({ type: 'PA_INIT', theme, lang: currentLang, data: current.data }, '*');
+        frame.contentWindow.postMessage({ type: 'PA_INIT', theme, lang: currentLang, data: current.data, netRole: NET.role() }, '*');
       });
       frame.srcdoc = SDK.wrap(html);
     });
@@ -207,11 +207,13 @@ start();`);
   let qrIsScan = false;
   const qrNote = (key) => { $('#qr-note').textContent = key ? t(key) : ''; };
 
+  let camVideo = null; // video, do ktorého práve ide kamera (hra alebo lobby)
   function stopCamera() {
     if (qrStream) qrStream.getTracks().forEach((track) => track.stop());
     qrStream = null;
-    $('#qr-video').srcObject = null;
-    $('#qr-video').hidden = true;
+    if (!camVideo) return;
+    camVideo.srcObject = null;
+    camVideo.hidden = true;
   }
 
   function closeQr() {
@@ -238,7 +240,7 @@ start();`);
     else drawQr(area.value);
   }
 
-  function drawQr(text) {
+  function drawQr(text, canvas = $('#qr-canvas'), qrNote = (key) => { $('#qr-note').textContent = key ? t(key) : ''; }) {
     if (!window.qrcode) return qrNote('qr.noLib');
     window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8'];
     let qr = null;
@@ -255,7 +257,6 @@ start();`);
       }
     }
     if (!text || !qr) return qrNote('qr.badText');
-    const canvas = $('#qr-canvas');
     const count = qr.getModuleCount();
     const cell = 6;
     canvas.width = canvas.height = (count + 8) * cell; // 4 moduly biely okraj
@@ -271,30 +272,29 @@ start();`);
     canvas.hidden = false;
   }
 
-  async function startScan(run) {
+  async function startScan(run, video = $('#qr-video'), note = qrNote, onText = finishScan) {
     try {
-      if (!window.jsQR) return qrNote('qr.noLib');
+      if (!window.jsQR) return note('qr.noLib');
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
       // Okno sa medzitým mohlo zavrieť.
       if (run !== qrRun) return stream.getTracks().forEach((track) => track.stop());
       qrStream = stream;
-      const video = $('#qr-video');
+      camVideo = video;
       video.srcObject = stream;
       video.hidden = false;
       await video.play();
-      qrNote('qr.aim');
-      scanFrame(run, document.createElement('canvas'));
+      note('qr.aim');
+      scanFrame(run, document.createElement('canvas'), video, onText);
     } catch (err) {
       console.error(err);
       if (run !== qrRun) return;
       stopCamera();
-      qrNote('qr.noCamera');
+      note('qr.noCamera');
     }
   }
 
-  function scanFrame(run, canvas) {
+  function scanFrame(run, canvas, video, onText) {
     if (run !== qrRun) return;
-    const video = $('#qr-video');
     if (video.videoWidth) {
       const scale = Math.min(1, 1000 / video.videoWidth);
       canvas.width = Math.round(video.videoWidth * scale);
@@ -303,9 +303,12 @@ start();`);
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const found = window.jsQR(image.data, image.width, image.height);
-      if (found && found.data) return finishScan(found.data);
+      if (found && found.data) {
+        stopCamera();
+        return onText(found.data);
+      }
     }
-    setTimeout(() => scanFrame(run, canvas), 150);
+    setTimeout(() => scanFrame(run, canvas, video, onText), 150);
   }
 
   // Výsledok dostane iba hra, ktorá o skenovanie požiadala.
@@ -338,6 +341,7 @@ start();`);
     if (!session || event.source !== $('#game-frame').contentWindow) return;
     const type = event.data && event.data.type;
     if (type === 'PA_QR_SHOW' || type === 'PA_QR_SCAN') return openQr(event.data);
+    if (type === 'PA_NET_SEND') return NET.send(event.data.payload);
     if (type !== 'PA_SAVE') return;
     const game = session;
     try {
@@ -1004,7 +1008,7 @@ start();`);
       showStatus('fb.sent');
     } catch (err) {
       console.error(err);
-      $('#fb-note').textContent = t('fb.fail');
+      $('#fb-note').textContent = t(err.message === 'daily_limit' ? 'fb.limit' : 'fb.fail');
     } finally {
       submit.disabled = false;
     }
@@ -1160,6 +1164,13 @@ start();`);
 
   applyI18n();
   initIconEditor();
+  NET.init({
+    draw: drawQr,
+    scan: (video, note, onText) => { stopCamera(); startScan(++qrRun, video, note, onText); },
+    stop: () => { qrRun++; stopCamera(); }
+  }, (payload) => {
+    if (session) $('#game-frame').contentWindow.postMessage({ type: 'PA_NET_MSG', payload }, '*');
+  });
   $('#btn-feedback').addEventListener('click', () => {
     $('#fb-note').textContent = '';
     $('#fb-dialog').showModal();
