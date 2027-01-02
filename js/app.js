@@ -104,7 +104,7 @@ start();`);
     const el = $('#status');
     el.textContent = detail ? `${t(key)} ${detail}` : t(key);
     // tyrkysová iba pre pozitívne stavy
-    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'msg.reported', 'upload.done', 'admin.done', 'guide.copied', 'msg.rated', 'msg.exported', 'msg.imported', 'offline.upToDate'].includes(key));
+    el.classList.toggle('ok', ['msg.saved', 'msg.gameUpdated', 'msg.deleted', 'msg.updated', 'msg.reported', 'upload.done', 'admin.done', 'guide.copied', 'msg.rated', 'msg.exported', 'msg.imported', 'offline.upToDate', 'msg.allDeleted', 'msg.saveReset'].includes(key));
     el.hidden = false;
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => { el.hidden = true; }, detail ? 10000 : 4000);
@@ -132,14 +132,8 @@ start();`);
     const [main, light] = ART[game.id] || DEFAULT_ART;
     const thumb = textEl('div', 'thumb', '');
     thumb.setAttribute('aria-hidden', 'true');
-    if (String(game.thumbnail || '').startsWith('data:image/')) {
-      const img = new Image();
-      img.src = game.thumbnail;
-      img.alt = '';
-      thumb.append(img);
-    } else {
-      thumb.innerHTML = `<svg viewBox="0 0 32 18" shape-rendering="crispEdges"><path fill="#ff5a36" d="${main}"/><path fill="#f2f2f5" d="${light}"/></svg>`;
-    }
+    thumb.innerHTML = iconSvg(game.thumbnail)
+      || `<svg viewBox="0 0 32 18" shape-rendering="crispEdges"><path fill="#ff5a36" d="${main}"/><path fill="#f2f2f5" d="${light}"/></svg>`;
     const no = entry ? entry.no : game.remoteId && game.remoteId + DEMOS.length;
     const number = no ? String(no).padStart(3, '0') : '---';
     const meta = textEl('div', 'meta', '');
@@ -202,6 +196,8 @@ start();`);
     replaceFrame();
     document.body.classList.remove('no-scroll');
     applyTheme(document.documentElement.dataset.theme);
+    // Po hraní sa obnoví veľkosť pamäte a tlačidlo na reset postupu.
+    if (!$('#tab-offline').hidden) render();
   }
 
   // ---- QR služba pre hry ----
@@ -436,6 +432,32 @@ start();`);
     }
   }
 
+  async function removeAll() {
+    if (!confirm(t('offline.confirmDeleteAll'))) return;
+    try {
+      await DB.clearGames();
+      outdated.clear();
+      showStatus('msg.allDeleted');
+      await render();
+    } catch (err) {
+      console.error(err);
+      showStatus('msg.dbError');
+    }
+  }
+
+  // Vymaže iba uložený postup (PA_SAVE), hra zostane uložená.
+  async function resetSave(game) {
+    if (!confirm(t('offline.confirmReset'))) return;
+    try {
+      await DB.deleteSave(game.id);
+      showStatus('msg.saveReset');
+      await render();
+    } catch (err) {
+      console.error(err);
+      showStatus('msg.dbError');
+    }
+  }
+
   // Zapamätané ID hier: jeden prehliadač nahlási aj lajkne hru iba raz.
   const REPORTED_KEY = 'pocket-arcade-reported';
   const LIKED_KEY = 'pocket-arcade-liked';
@@ -502,10 +524,11 @@ start();`);
   async function like(game, btn) {
     btn.disabled = true;
     try {
-      const { likes } = await API.likeGame(game.remoteId);
+      const { likes, duplicate } = await API.likeGame(game.remoteId);
       game.likes = likes;
       addId(LIKED_KEY, game.id);
       btn.textContent = `♥ ${likes}`;
+      if (duplicate) showStatus('msg.alreadyLiked');
     } catch (err) {
       console.error(err);
       btn.disabled = false;
@@ -554,10 +577,10 @@ start();`);
           const result = await API.rateGame(game.remoteId, n);
           addId(RATED_KEY, game.id);
           game.ratingCount = result.rating_count;
-          game.rating = result.rating_sum / result.rating_count;
-          all.forEach((b, i) => { b.textContent = i < n ? '★' : '☆'; });
+          game.rating = result.rating_count ? result.rating_sum / result.rating_count : 0;
+          if (!result.duplicate) all.forEach((b, i) => { b.textContent = i < n ? '★' : '☆'; });
           show();
-          showStatus('msg.rated');
+          showStatus(result.duplicate ? 'msg.alreadyRated' : 'msg.rated');
         } catch (err) {
           console.error(err);
           all.forEach((b) => { b.disabled = false; });
@@ -631,18 +654,22 @@ start();`);
     const gameBytes = (g) => bytesOf(g.html) + bytesOf(g.thumbnail);
     const total = saved.reduce((sum, g) => sum + gameBytes(g), 0) + [...saveBytes.values()].reduce((sum, n) => sum + n, 0);
     $('#mem-total').textContent = `${t('offline.total')}: ${formatBytes(total)}`;
+    $('#btn-delete-all').disabled = !saved.length;
 
     const offline = saved.map((game) => {
       // Aktualizácia berie aj nový názov, popis a kategóriu z katalógu.
       const latest = DEMOS.find((d) => d.id === game.id) || online.find((o) => o.id === game.id) || (game.remoteId ? game : null);
       const update = button('game.update', '', () => save(latest, 'msg.gameUpdated'));
       update.disabled = !latest;
+      const reset = button('offline.resetSave', '', () => resetSave(game));
+      reset.disabled = !saveBytes.has(game.id);
       const el = card(game, [
         button('game.play', 'primary', async () => {
           await play(game, game.html);
           countPlay(game);
         }),
         update,
+        reset,
         button('game.delete', 'danger', () => remove(game))
       ], true);
       el.querySelector('.cat').before(textEl('p', 'cat', `${t('offline.size')}: ${formatBytes(gameBytes(game) + (saveBytes.get(game.id) || 0))}`));
@@ -740,71 +767,72 @@ start();`);
     }
   }
 
-  // ---- Náhľad hry ----
-  const MAX_THUMB_CHARS = 20480; // 20 KB v Base64
+  // ---- Pixelová ikona 8×8 ----
+  // Formát: pixel:#rrggbb:64 znakov 0/1 (po riadkoch). Nič iné sa nevykreslí.
+  const ICON_PATTERN = /^pixel:(#[0-9a-f]{6}):([01]{64})$/;
+  const ICON_COLORS = ['#ff5a36', '#ffcd3c', '#7ddc5a', '#5aa9ff', '#c77dff', '#f2f2f5'];
+  let iconColor = ICON_COLORS[0];
+  let iconBits = Array(64).fill('0');
 
-  // Zmenší obrázok na max. 160×160 px (WebP, inak JPEG). Prázdny alebo chybný vráti null.
-  function shrink(src) {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onerror = () => resolve(null);
-      img.onload = () => {
-        const scale = Math.min(1, 160 / Math.max(img.width, img.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const pixels = new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
-        if (pixels.every((p) => p === pixels[0])) return resolve(null);
-        // Priesvitné miesta dostanú farbu obrazovky (JPEG priesvitnosť nemá).
-        ctx.globalCompositeOperation = 'destination-over';
-        ctx.fillStyle = '#101016';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        for (const quality of [0.85, 0.65, 0.45, 0.25]) {
-          let out = canvas.toDataURL('image/webp', quality);
-          if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/jpeg', quality);
-          if (out.length <= MAX_THUMB_CHARS) return resolve(out);
-        }
-        resolve(null);
-      };
-      img.src = src;
-    });
+  function iconSvg(value) {
+    const match = ICON_PATTERN.exec(value || '');
+    if (!match) return null;
+    const [, color, bits] = match;
+    const path = [...bits].map((bit, i) => (bit === '1' ? `M${i % 8} ${Math.floor(i / 8)}h1v1h-1z` : '')).join('');
+    return `<svg viewBox="-1 -1 10 10" shape-rendering="crispEdges"><path fill="${color}" d="${path}"/></svg>`;
   }
 
-  async function shrinkFile(file) {
-    const url = URL.createObjectURL(file);
-    try {
-      return await shrink(url);
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+  const iconValue = () => (iconBits.includes('1') ? `pixel:${iconColor}:${iconBits.join('')}` : null);
+
+  function paintIcon() {
+    const grid = $('#px-grid');
+    grid.style.setProperty('--px', iconColor);
+    [...grid.children].forEach((cell, i) => cell.setAttribute('aria-pressed', String(iconBits[i] === '1')));
+    [...$('#px-colors').children].forEach((b) => b.setAttribute('aria-pressed', String(b.value === iconColor)));
   }
 
-  // Hra beží pár sekúnd v neviditeľnom sandboxe a pošle obraz zo svojho <canvas>.
-  function snapshot(html) {
-    return new Promise((resolve) => {
-      const frame = document.createElement('iframe');
-      frame.setAttribute('sandbox', 'allow-scripts');
-      frame.setAttribute('aria-hidden', 'true');
-      frame.tabIndex = -1;
-      frame.className = 'probe';
-      let timer;
-      const done = (data) => {
-        clearTimeout(timer);
-        window.removeEventListener('message', onShot);
-        frame.remove();
-        resolve(typeof data === 'string' && data.startsWith('data:image/') ? data : null);
-      };
-      const onShot = (e) => {
-        if (e.source === frame.contentWindow && e.data && e.data.type === 'PA_THUMB') done(e.data.data);
-      };
-      timer = setTimeout(done, 5000);
-      window.addEventListener('message', onShot);
-      frame.addEventListener('load', () => frame.contentWindow.postMessage({ type: 'PA_INIT', theme: 'dark', lang: currentLang, data: null }, '*'));
-      frame.srcdoc = SDK.wrap(html, SDK.PROBE);
-      document.body.append(frame);
+  function clearIcon() {
+    iconBits = Array(64).fill('0');
+    paintIcon();
+  }
+
+  // Zrkadlovo súmerné ikony pripomínajú retro votrelcov.
+  function randomIcon() {
+    do {
+      const half = Array.from({ length: 32 }, () => (Math.random() < 0.5 ? '1' : '0'));
+      iconBits = Array.from({ length: 64 }, (_, i) => half[Math.floor(i / 8) * 4 + Math.min(i % 8, 7 - (i % 8))]);
+    } while (!iconBits.includes('1'));
+    iconColor = ICON_COLORS[Math.floor(Math.random() * ICON_COLORS.length)];
+    paintIcon();
+  }
+
+  function initIconEditor() {
+    ICON_COLORS.forEach((color, i) => {
+      const swatch = document.createElement('button');
+      swatch.type = 'button';
+      swatch.className = 'swatch';
+      swatch.value = color;
+      swatch.style.background = color;
+      swatch.setAttribute('aria-label', `${t('icon.color')} ${i + 1}`);
+      swatch.addEventListener('click', () => {
+        iconColor = color;
+        paintIcon();
+      });
+      $('#px-colors').append(swatch);
     });
+    iconBits.forEach((_, i) => {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.setAttribute('aria-label', `${t('icon.pixel')} ${Math.floor(i / 8) + 1}:${(i % 8) + 1}`);
+      cell.addEventListener('click', () => {
+        iconBits[i] = iconBits[i] === '1' ? '0' : '1';
+        paintIcon();
+      });
+      $('#px-grid').append(cell);
+    });
+    $('#px-random').addEventListener('click', randomIcon);
+    $('#px-clear').addEventListener('click', clearIcon);
+    paintIcon();
   }
 
   // Turnstile sa načíta až v záložke Nahrať, takže offline nič neblokuje.
@@ -816,7 +844,7 @@ start();`);
     turnstileWidget = window.turnstile.render('#turnstile-box', {
       sitekey: CONFIG.TURNSTILE_SITE_KEY,
       theme: document.documentElement.dataset.theme,
-      size: window.innerWidth < 380 ? 'compact' : 'flexible'
+      size: window.innerWidth < 380 ? 'compact' : 'normal'
     });
   }
 
@@ -848,7 +876,7 @@ start();`);
   async function submitUpload(event) {
     event.preventDefault();
     const form = event.target;
-    const { title, description, category, author, file, code, thumb } = form.elements;
+    const { title, description, category, author, file, code } = form.elements;
     const picked = file.files[0];
     if (![title, description, author].every((field) => field.value.trim())) return showStatus('upload.missing');
     if (picked && !/\.html?$/i.test(picked.name)) return showStatus('upload.badType');
@@ -866,22 +894,14 @@ start();`);
       if (!html.trim()) return showStatus('upload.noCode');
       if (new Blob([html]).size > CONFIG.MAX_GAME_BYTES) return showStatus('upload.tooBig');
       showStatus('upload.sending');
-      const image = thumb.files[0];
-      let thumbnail = null;
-      if (image) {
-        thumbnail = await shrinkFile(image);
-        if (!thumbnail) return showStatus('upload.badImage');
-      } else {
-        const shot = await snapshot(html);
-        if (shot) thumbnail = await shrink(shot);
-      }
       sent = true;
       await API.uploadGame({
         title: title.value.trim(), description: description.value.trim(),
         category: category.value, author: author.value.trim(), html_code: html,
-        thumbnail, turnstile_token: token
+        thumbnail: iconValue(), turnstile_token: token
       });
       form.reset();
+      clearIcon();
       showTab('catalog');
       await loadCatalog();
       showStatus('upload.done');
@@ -1072,6 +1092,9 @@ start();`);
   }
 
   applyI18n();
+  initIconEditor();
+  $('#app-version').textContent = `${t('app.title')} · ${CONFIG.VERSION}`;
+  $('#btn-delete-all').addEventListener('click', removeAll);
   applyTheme(document.documentElement.dataset.theme);
   const updateNetStatus = () => { $('#net-status').hidden = navigator.onLine; };
   window.addEventListener('online', updateNetStatus);

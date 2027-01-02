@@ -18,14 +18,14 @@ Webová aplikácia (PWA) pre offline HTML5 minihry s možnosťou komunitného na
 - `js/i18n.js` – slovník pre multijazyčnosť (`sk` predvolené, pripravené na ďalšie jazyky)
 - `js/db.js` – práca s IndexedDB (hry a uložený postup)
 - `js/api.js` – komunikácia s Cloudflare Workerom
-- `js/sdk.js` – bezpečnostný obal hier (CSP v iframe), SDK mostík `window.PocketArcade` (`PA_INIT` / `PA_SAVE`), snímka náhľadu a štartovacia šablóna
+- `js/sdk.js` – bezpečnostný obal hier (CSP v iframe), SDK mostík `window.PocketArcade` (`PA_INIT` / `PA_SAVE`) a štartovacia šablóna
 - `js/app.js` – hlavná aplikačná logika
 - `js/vendor/` – `qrcode.js` (qrcode-generator) a `jsQR.js`
-- `worker/worker.js` – API pre Cloudflare Worker (D1 binding `DB`, tabuľky `games` a `game_chunks`); nasadzuje sa ručne v Cloudflare
+- `worker/worker.js` – API pre Cloudflare Worker (D1 binding `DB`, tabuľky `games`, `game_chunks` a `actions_log`); nasadzuje sa ručne v Cloudflare
 - `manifest.json` & `sw.js` – inštalácia na plochu a offline chod rozhrania
 
 ## Stav projektu (Aktualizuj po každom kroku!)
-Po každej zmene súborov zvýš verziu `CACHE` v `sw.js` (teraz `v11`).
+Po každej zmene súborov zvýš verziu `CACHE` v `sw.js` aj `CONFIG.VERSION` v `js/config.js` (zobrazuje sa v pätičke). Teraz `v12`.
 
 ### Hotové a otestované
 - [x] GitHub repozitár, Claude Desktop (MCP Filesystem), nasadenie na GitHub Pages
@@ -39,17 +39,23 @@ Po každej zmene súborov zvýš verziu `CACHE` v `sw.js` (teraz `v11`).
 - [x] Krok D2a: QR modul `PA_QR_SHOW` / `PA_QR_SCAN` / `PA_QR_RESULT`
 
 ### Napísané, čaká na test (skontrolované čítaním)
-- [ ] Nasadiť nový `worker/worker.js` v Cloudflare (stĺpec `thumbnail`)
+- [ ] Nasadiť nový `worker/worker.js` v Cloudflare a v D1 spustiť `CREATE UNIQUE INDEX IF NOT EXISTS actions_log_once ON actions_log (ip_hash, game_id, action_type);`
 - [ ] Hodnotenie 1–5 ★ (v kóde sa chyba nenašla, overiť po nasadení)
 - [ ] Kompaktná herná lišta (38 px)
-- [ ] Náhľady hier (nahratý obrázok alebo snímka z `<canvas>`)
+- [ ] Krok E1: pixelové ikony 8×8 (`pixel:#rrggbb:64×0/1`, nahradili obrázky a snímky z `<canvas>`)
+- [ ] Krok E1: vymazanie všetkých offline hier (postup ostáva) a reset postupu jednej hry
+- [ ] Krok E1: 1 lajk, hodnotenie, hranie a nahlásenie na hru a IP (`actions_log`, solený SHA-256, pri IPv6 blok /64)
+- [ ] Krok E1: vycentrovaný Turnstile, verzia v pätičke
 - [ ] Krok D2b: veľkosť pamäte, kontrola aktualizácií, export/import balíčka, návod k QR a WebRTC
 
 ### Ďalej
 - [ ] Krok 4: prvé hry (OpenFront klon, 2D Brawl Stars cez WebRTC)
 
 ### Zvážiť
-- Limity lajkov, hraní, hodnotení a nahlásení na serveri (teraz sa dajú umelo navýšiť)
+- Audit Workera, otvorené: heslo správcu nemá limit pokusov (použiť dlhý náhodný `ADMIN_KEY`)
+- Audit Workera, otvorené: CORS `*` bez kontroly `Origin` (cudzí web môže hlasovať cez prehliadače návštevníkov)
+- Audit Workera, otvorené: nahrávanie nemá limit na IP (chráni iba Turnstile, rozpočet DB 500 MB)
+- Audit Workera: textová kontrola kódu sa dá obísť, skutočnou ochranou je sandbox a CSP v appke
 - WebRTC (STUN) CSP neblokuje
-- Náhľady zväčšujú zoznam hier (pri 200 hrách najviac asi 4 MB)
+- Staré obrázkové náhľady ostali v D1 a posielajú sa v zozname, hoci sa nezobrazujú (`UPDATE games SET thumbnail = NULL WHERE thumbnail LIKE 'data:%';`)
 - Dizajn podľa ukážky: hero s pixel automatom, číslované záložky, veľké karty

@@ -1,5 +1,7 @@
 // Cloudflare Worker pre Pocket Arcade. D1 binding: DB.
-// Tajné premenné (Settings → Variables and Secrets): TURNSTILE_SECRET, ADMIN_KEY.
+// Tajné premenné (Settings → Variables and Secrets): TURNSTILE_SECRET, ADMIN_KEY, voliteľne IP_SALT.
+// Ochrana proti botom: tabuľka actions_log (ip_hash, game_id, action_type, created_at) a index:
+// CREATE UNIQUE INDEX IF NOT EXISTS actions_log_once ON actions_log (ip_hash, game_id, action_type);
 // Očakávaná tabuľka (ak ešte neexistuje, spusti v D1 konzole):
 // CREATE TABLE IF NOT EXISTS games (
 //   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -23,12 +25,14 @@ const MAX_BYTES = 10000000;
 const SPLIT_OVER = 1800000;
 const CHUNK_BYTES = 1500000;
 const REPORT_LIMIT = 3;
-const MAX_THUMB_CHARS = 20480;
-const THUMB_PATTERN = /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+\/]+={0,2}$/;
+// Ikona 8×8: pixel:#rrggbb:64 znakov 0/1.
+const THUMB_PATTERN = /^pixel:#[0-9a-f]{6}:[01]{64}$/;
 const CATEGORIES = ['arcade', 'strategy', 'multiplayer', 'logic', 'other'];
 const STATUSES = ['active', 'hidden'];
 const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
-const LIST_COLUMNS = 'id, title, description, category, author, size_bytes, version, reports, status, created_at, plays, likes, featured, rating_sum, rating_count, thumbnail';
+// Verejný zoznam neprezrádza počet nahlásení ani stav, tie vidí iba správca.
+const PUBLIC_COLUMNS = 'id, title, description, category, author, size_bytes, version, created_at, plays, likes, featured, rating_sum, rating_count, thumbnail';
+const ADMIN_COLUMNS = `${PUBLIC_COLUMNS}, reports, status`;
 // Textová kontrola kódu hry. RTCPeerConnection je zámerne povolené (lokálny multiplayer).
 const FORBIDDEN = [
   ['<script src="http', /<script\b[^<>]*?[\s"'\/]src\s*=\s*["']?\s*(?:https?:)?\/\//i],
@@ -96,15 +100,48 @@ async function readHtml(game, env) {
   return results.map((row) => row.data).join('');
 }
 
+// IPv6: jedna domácnosť má celý blok /64, preto sa počíta iba jeho začiatok.
+function ipKey(ip) {
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [head, tail] = ip.toLowerCase().split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const all = tail === undefined ? left : [...left, ...Array(8 - left.length - right.length).fill('0'), ...right];
+  return all.slice(0, 4).map((part) => part.replace(/^0+(?=.)/, '')).join(':');
+}
+
+// IP sa neukladá, iba jej solený SHA-256 odtlačok.
+async function ipHash(request, env) {
+  const ip = ipKey(request.headers.get('CF-Connecting-IP') || 'unknown');
+  const text = `${env.IP_SALT || env.TURNSTILE_SECRET || ''}|${ip}`;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+const NOT_DONE = 'NOT EXISTS (SELECT 1 FROM actions_log WHERE ip_hash = ? AND game_id = ? AND action_type = ?)';
+
+// Zmení hru iba prvýkrát pre danú IP. Batch je jedna transakcia, takže ani súbežné požiadavky neprejdú dvakrát.
+// set, columns a action pochádzajú vždy z kódu, nie od používateľa.
+async function applyOnce(request, env, id, action, set, columns, values = []) {
+  const active = await env.DB.prepare("SELECT id FROM games WHERE id = ? AND status = 'active'").bind(id).first();
+  if (!active) return json({ error: 'not_found' }, 404);
+  const key = [await ipHash(request, env), id, action];
+  const [update, , select] = await env.DB.batch([
+    env.DB.prepare(`UPDATE games SET ${set} WHERE id = ? AND ${NOT_DONE}`).bind(...values, id, ...key),
+    env.DB.prepare(`INSERT INTO actions_log (ip_hash, game_id, action_type, created_at) SELECT ?, ?, ?, CURRENT_TIMESTAMP WHERE ${NOT_DONE}`)
+      .bind(...key, ...key),
+    env.DB.prepare(`SELECT ${columns} FROM games WHERE id = ?`).bind(id)
+  ]);
+  return json({ ...select.results[0], duplicate: update.meta.changes === 0 });
+}
+
 async function rateGame(id, request, env) {
   const body = await request.json().catch(() => null);
   const stars = body?.stars;
   if (!Number.isInteger(stars) || stars < 1 || stars > 5) return json({ error: 'invalid' }, 400);
-  const game = await env.DB
-    .prepare("UPDATE games SET rating_sum = COALESCE(rating_sum, 0) + ?1, rating_count = COALESCE(rating_count, 0) + 1 WHERE id = ?2 AND status = 'active' RETURNING rating_sum, rating_count")
-    .bind(stars, id)
-    .first();
-  return game ? json(game) : json({ error: 'not_found' }, 404);
+  return applyOnce(request, env, id, 'rate',
+    'rating_sum = COALESCE(rating_sum, 0) + ?, rating_count = COALESCE(rating_count, 0) + 1',
+    'rating_sum, rating_count', [stars]);
 }
 
 async function createGame(request, env) {
@@ -137,9 +174,9 @@ async function createGame(request, env) {
   const found = FORBIDDEN.find(([, pattern]) => pattern.test(html));
   if (found) return json({ error: 'blocked', detail: found[0] }, 422);
 
-  // Neplatný alebo priveľký náhľad sa zahodí, hra sa nahrá aj bez neho.
+  // Neplatná ikona sa zahodí, hra sa nahrá aj bez nej.
   const thumb = body.thumbnail;
-  const thumbnail = typeof thumb === 'string' && thumb.length <= MAX_THUMB_CHARS && THUMB_PATTERN.test(thumb) ? thumb : null;
+  const thumbnail = typeof thumb === 'string' && THUMB_PATTERN.test(thumb) ? thumb : null;
 
   const split = sizeBytes > SPLIT_OVER;
   // Rozdelená hra je skrytá, kým nie sú uložené všetky časti.
@@ -163,28 +200,19 @@ async function createGame(request, env) {
   return json({ id }, 201);
 }
 
-async function reportGame(id, env) {
-  const game = await env.DB
-    .prepare("UPDATE games SET reports = reports + 1, status = CASE WHEN reports + 1 >= ?1 THEN 'hidden' ELSE status END WHERE id = ?2 AND status = 'active' RETURNING reports, status")
-    .bind(REPORT_LIMIT, id)
-    .first();
-  return game ? json(game) : json({ error: 'not_found' }, 404);
-}
+const reportGame = (id, request, env) => applyOnce(request, env, id, 'report',
+  "reports = reports + 1, status = CASE WHEN reports + 1 >= ? THEN 'hidden' ELSE status END",
+  'reports, status', [REPORT_LIMIT]);
 
-// column je vždy iba 'plays' alebo 'likes' (z kódu, nie od používateľa).
-async function bumpCounter(id, column, env) {
-  const game = await env.DB
-    .prepare(`UPDATE games SET ${column} = COALESCE(${column}, 0) + 1 WHERE id = ? AND status = 'active' RETURNING ${column}`)
-    .bind(id)
-    .first();
-  return game ? json(game) : json({ error: 'not_found' }, 404);
-}
+// action je vždy iba 'like' alebo 'play' (z regexu cesty).
+const bumpCounter = (id, action, request, env) => applyOnce(request, env, id, action,
+  `${action}s = COALESCE(${action}s, 0) + 1`, `${action}s`);
 
 async function handleAdmin(request, env, path) {
   if (!(await isAdmin(request, env))) return json({ error: 'unauthorized' }, 401);
 
   if (request.method === 'GET' && path === '/api/admin/games') {
-    const { results } = await env.DB.prepare(`SELECT ${LIST_COLUMNS} FROM games ORDER BY id DESC`).all();
+    const { results } = await env.DB.prepare(`SELECT ${ADMIN_COLUMNS} FROM games ORDER BY id DESC`).all();
     return json({ games: results });
   }
 
@@ -227,8 +255,9 @@ async function handleAdmin(request, env, path) {
     return game ? json({ id: game.id, html_code: await readHtml(game, env) }) : json({ error: 'not_found' }, 404);
   }
   if (request.method === 'DELETE' && gameMatch) {
-    const [, result] = await env.DB.batch([
+    const [, , result] = await env.DB.batch([
       env.DB.prepare('DELETE FROM game_chunks WHERE game_id = ?').bind(Number(gameMatch[1])),
+      env.DB.prepare('DELETE FROM actions_log WHERE game_id = ?').bind(Number(gameMatch[1])),
       env.DB.prepare('DELETE FROM games WHERE id = ?').bind(Number(gameMatch[1]))
     ]);
     return result.meta.changes ? json({ ok: true }) : json({ error: 'not_found' }, 404);
@@ -245,7 +274,7 @@ export default {
       if (path.startsWith('/api/admin/')) return await handleAdmin(request, env, path);
       if (request.method === 'GET' && path === '/api/games') {
         const { results } = await env.DB
-          .prepare(`SELECT ${LIST_COLUMNS} FROM games WHERE status = 'active' ORDER BY featured DESC, id DESC LIMIT 200`)
+          .prepare(`SELECT ${PUBLIC_COLUMNS} FROM games WHERE status = 'active' ORDER BY featured DESC, id DESC LIMIT 200`)
           .all();
         return json({ games: results });
       }
@@ -262,10 +291,10 @@ export default {
       if (request.method === 'POST' && rateMatch) return await rateGame(Number(rateMatch[1]), request, env);
       const counterMatch = path.match(/^\/api\/games\/(\d+)\/(like|play)$/);
       if (request.method === 'POST' && counterMatch) {
-        return await bumpCounter(Number(counterMatch[1]), `${counterMatch[2]}s`, env);
+        return await bumpCounter(Number(counterMatch[1]), counterMatch[2], request, env);
       }
       const reportMatch = path.match(/^\/api\/games\/(\d+)\/report$/);
-      if (request.method === 'POST' && reportMatch) return await reportGame(Number(reportMatch[1]), env);
+      if (request.method === 'POST' && reportMatch) return await reportGame(Number(reportMatch[1]), request, env);
       if (request.method === 'POST' && path === '/api/games') return await createGame(request, env);
       return json({ error: 'not_found' }, 404);
     } catch (err) {

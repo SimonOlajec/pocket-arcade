@@ -65,6 +65,7 @@
     <section id="tab-offline" class="panel" hidden>
       <div class="card tools">
         <p id="mem-total"></p>
+        <button id="btn-delete-all" type="button" class="btn danger" data-i18n="offline.deleteAll"></button>
         <button id="btn-check" type="button" class="btn primary" data-i18n="offline.check"></button>
         <button id="btn-export" type="button" class="btn" data-i18n="offline.export"></button>
         <button id="btn-import" type="button" class="btn" data-i18n="offline.import"></button>
@@ -108,8 +109,15 @@
           <input name="file" type="file" accept=".html,.htm,text/html"></label>
         <label><span data-i18n="upload.code">Alebo vlož HTML kód</span>
           <textarea name="code" rows="6" spellcheck="false"></textarea></label>
-        <label><span data-i18n="upload.thumb"></span>
-          <input name="thumb" type="file" accept="image/*"></label>
+        <fieldset class="pixel-editor">
+          <legend data-i18n="upload.icon"></legend>
+          <div id="px-colors" class="px-colors"></div>
+          <div id="px-grid" class="px-grid"></div>
+          <div class="px-actions">
+            <button id="px-random" type="button" class="btn" data-i18n="icon.random"></button>
+            <button id="px-clear" type="button" class="btn" data-i18n="icon.clear"></button>
+          </div>
+        </fieldset>
         <div id="turnstile-box" class="turnstile"></div>
         <p id="turnstile-note" class="note" data-i18n="upload.captchaOffline" hidden></p>
         <button class="btn primary" data-i18n="upload.submit">Nahrať hru</button>
@@ -138,6 +146,7 @@
       <span data-i18n="install.hint">Maj hry rovno na ploche.</span>
       <button id="btn-install" type="button" class="btn primary" data-i18n="install.button">Inštalovať appku</button>
     </div>
+    <footer id="app-version" class="foot"></footer>
   </main>
 
   <div id="modal" class="modal" role="dialog" aria-modal="true" hidden>
